@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
+from app.docs.planner import TaskPlan
 from app.tools.be_client import BEResponse
 from app.tools.registry import Tool, ToolContext, ToolRegistry
 from app.tools.schemas import (
@@ -89,6 +90,12 @@ async def _call_create_task(args: BaseModel, ctx: ToolContext) -> BEResponse:
         turn_id=ctx.turn_id,
         tool_name="create_task",
         write=True,
+    )
+
+
+async def _call_create_task_tree(args: BaseModel, ctx: ToolContext) -> BEResponse:
+    return await ctx.be.post(
+        "/api/tasks/tree", args, jwt=ctx.jwt, turn_id=ctx.turn_id, tool_name="create_task_tree"
     )
 
 
@@ -399,4 +406,15 @@ def build_p0_registry() -> ToolRegistry:
         )
     )
 
+    registry.register(
+        Tool(
+            name="create_task_tree",
+            description="Tạo cây công việc sau khi người dùng xem và duyệt.",
+            args_model=TaskPlan,
+            risk="medium",
+            runs_on="server",
+            call=_call_create_task_tree,
+            summarize=lambda r: "Đã tạo cây công việc",
+        )
+    )
     return registry
