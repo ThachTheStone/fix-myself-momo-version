@@ -1,0 +1,20 @@
+{"id":"h01","now":"2026-11-27T10:00:00+07:00","message":"Thêm việc giặt áo","expect":[{"tool":"create_task","args":{"title":"giặt áo"}}],"group":"create"}
+{"id":"h02","now":"2026-11-27T10:00:00+07:00","message":"Tạo việc đặt vé ngày mai","expect":[{"tool":"create_task","args":{"title":"đặt vé","deadline":"2026-11-28T23:59:00+07:00"}}],"group":"datetime"}
+{"id":"h03","now":"2026-11-27T10:00:00+07:00","message":"Nhắc tôi gọi bác sĩ tối nay","expect":[{"tool":"create_reminder","args":{"message":"gọi bác sĩ","remindAt":"2026-11-27T20:00:00+07:00"}}],"group":"reminder"}
+{"id":"h04","now":"2026-11-27T10:00:00+07:00","message":"Tìm công việc báo giá","expect":[{"tool":"search_tasks","args":{"query":"báo giá"}}],"group":"search_update"}
+{"id":"h05","now":"2026-11-27T10:00:00+07:00","message":"Cho xem danh sách việc đang làm","expect":[{"tool":"list_tasks","args":{"status":"in_progress"}}],"group":"search_update"}
+{"id":"h06","now":"2026-11-27T10:00:00+07:00","message":"Thêm việc tưới cây chiều nay","expect":[{"tool":"create_task","args":{"title":"tưới cây","deadline":"2026-11-27T15:00:00+07:00"}}],"group":"datetime"}
+{"id":"h07","now":"2026-11-27T10:00:00+07:00","message":"Tạo task đọc sách","expect":[{"tool":"create_task","args":{"title":"đọc sách"}}],"group":"create"}
+{"id":"h08","now":"2026-11-27T10:00:00+07:00","message":"Nhắc tôi uống thuốc lúc 20 giờ hôm nay","expect":[{"tool":"create_reminder","args":{"message":"uống thuốc","remindAt":"2026-11-27T20:00:00+07:00"}}],"group":"reminder"}
+{"id":"h09","now":"2026-11-27T10:00:00+07:00","message":"Tìm task mua quà","expect":[{"tool":"search_tasks","args":{"query":"mua quà"}}],"group":"search_update"}
+{"id":"h10","now":"2026-11-27T10:00:00+07:00","message":"Thêm việc dọn nhà ưu tiên cao nhất","expect":[{"tool":"create_task","args":{"title":"dọn nhà","priority":1}}],"group":"priority"}
+{"id":"h11","now":"2026-11-27T10:00:00+07:00","message":"Tạo việc in tài liệu thứ hai tuần sau","expect":[{"tool":"create_task","args":{"title":"in tài liệu","deadline":"2026-11-30T23:59:00+07:00"}}],"group":"datetime"}
+{"id":"h12","now":"2026-11-27T10:00:00+07:00","message":"them viec mua banh mi","expect":[{"tool":"create_task","args":{"title":"mua bánh mì"}}],"group":"create"}
+{"id":"h13","now":"2026-11-27T10:00:00+07:00","message":"Hiện danh sách các việc đã xong","expect":[{"tool":"list_tasks","args":{"status":"done"}}],"group":"search_update"}
+{"id":"h14","now":"2026-11-27T10:00:00+07:00","message":"Tạo task sửa xe ưu tiên thấp nhất","expect":[{"tool":"create_task","args":{"title":"sửa xe","priority":4}}],"group":"priority"}
+{"id":"h15","now":"2026-11-27T10:00:00+07:00","message":"Thêm việc gửi hồ sơ sáng mai","expect":[{"tool":"create_task","args":{"title":"gửi hồ sơ","deadline":"2026-11-28T09:00:00+07:00"}}],"group":"datetime"}
+{"id":"h16","now":"2026-11-27T10:00:00+07:00","message":"Tìm việc đóng tiền điện","expect":[{"tool":"search_tasks","args":{"query":"đóng tiền điện"}}],"group":"search_update"}
+{"id":"h17","now":"2026-11-27T10:00:00+07:00","message":"Tạo việc đi tập","expect":[{"tool":"create_task","args":{"title":"đi tập"}}],"group":"create"}
+{"id":"h18","now":"2026-11-27T10:00:00+07:00","message":"Nhắc tôi gửi email sáng mai","expect":[{"tool":"create_reminder","args":{"message":"gửi email","remindAt":"2026-11-28T09:00:00+07:00"}}],"group":"reminder"}
+{"id":"h19","now":"2026-11-27T10:00:00+07:00","message":"Danh sách việc chưa làm","expect":[{"tool":"list_tasks","args":{"status":"todo"}}],"group":"search_update"}
+{"id":"h20","now":"2026-11-27T10:00:00+07:00","message":"Thêm task họp nhóm ngày mai","expect":[{"tool":"create_task","args":{"title":"họp nhóm","deadline":"2026-11-28T23:59:00+07:00"}}],"group":"datetime"}

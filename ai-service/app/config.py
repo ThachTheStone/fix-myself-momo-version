@@ -17,9 +17,10 @@ class Settings(BaseSettings):
     router_mode: Literal["small_only", "hybrid", "cloud_only"] = "small_only"
 
     small_model_base_url: str = "http://localhost:11434/v1"
-    small_model_name: str = "qwen2.5:7b"
-    small_timeout_s: float = 8.0
-    small_max_concurrency: int = 4
+    small_model_name: str = "qwen2.5:3b"
+    small_timeout_s: float = 180.0
+    small_max_concurrency: int = 1
+    small_queue_timeout_s: float = 300.0
 
     cloud_model: str = ""
     cloud_api_key: str = ""

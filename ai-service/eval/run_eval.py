@@ -95,6 +95,21 @@ def _score_case(
     return tool_ok, args_ok
 
 
+def _score_effective_args(expected_list: list[dict[str, Any]], calls: list[dict[str, Any]]) -> bool:
+    normalized = []
+    defaults = {"create_task": {"priority": 3}, "list_tasks": {"limit": 50}}
+    for index, call in enumerate(calls):
+        args = call.get("arguments")
+        if isinstance(args, dict) and index < len(expected_list):
+            args = args.copy()
+            expected_args = expected_list[index].get("args", {})
+            for key, value in defaults.get(call["name"], {}).items():
+                if key not in expected_args and args.get(key) == value:
+                    args.pop(key)
+        normalized.append({"name": call["name"], "arguments": args})
+    return _score_case(expected_list, normalized)[1]
+
+
 async def _collect_calls(
     router: ModelRouter,
     messages: list[dict[str, Any]],
@@ -102,12 +117,15 @@ async def _collect_calls(
     row: dict[str, Any],
     actual_calls: list[dict[str, Any]],
     max_tool_steps: int,
+    target_model: ModelTarget,
 ) -> str:
     expected = row["expect"]
     fixtures = row.get("tool_results", [])
     multi_step = row["group"] == "multi_step"
     for _ in range(max_tool_steps + 1 if multi_step else 1):
         response = await router.complete(messages, tools, task_kind="chat")
+        if response.model_target != target_model:
+            raise RuntimeError(f"Eval expected {target_model}, received {response.model_target}")
         calls = [
             {"name": tc.name, "arguments": _parse_args_dict(tc.arguments)}
             for tc in response.tool_calls
@@ -211,12 +229,20 @@ async def run_eval(
         error_str = None
         assistant_text = ""
         actual_calls: list[dict[str, Any]] = []
-        try:
-            assistant_text = await _collect_calls(
-                router, messages, tools, row, actual_calls, settings.max_tool_steps
-            )
-        except Exception as exc:
-            error_str = str(exc)
+        for attempt in range(2):
+            try:
+                assistant_text = await _collect_calls(
+                    router, messages, tools, row, actual_calls,
+                    settings.max_tool_steps, target_model,
+                )
+                break
+            except Exception as exc:
+                error_str = str(exc)
+                if attempt == 0:
+                    actual_calls.clear()
+                    messages = messages[:2]
+                    error_str = None
+                    await asyncio.sleep(1)
 
         elapsed = time.monotonic() - started
         latencies.append(elapsed)
@@ -238,6 +264,11 @@ async def run_eval(
                 "actual": actual_calls,
                 "toolOk": t_ok,
                 "argsOk": a_ok,
+                "effectiveArgsOk": (
+                    error_str is None
+                    and (bool(row["expect"]) or bool(assistant_text.strip()))
+                    and _score_effective_args(row["expect"], actual_calls)
+                ),
                 "seconds": round(elapsed, 3),
                 "error": error_str,
                 "assistantText": assistant_text,
@@ -252,6 +283,7 @@ async def run_eval(
             await asyncio.sleep(delay_s)
 
     total = len(results)
+    completed = sum(row["error"] is None for row in results)
     sorted_lat = sorted(latencies)
     p50 = median(sorted_lat) if sorted_lat else 0.0
     p95_idx = min(len(sorted_lat) - 1, math.ceil(0.95 * len(sorted_lat)) - 1) if sorted_lat else 0
@@ -265,6 +297,11 @@ async def run_eval(
         "toolAccuracy": round(tool_pass / total, 4) if total else 0.0,
         "argsCorrect": args_pass,
         "argsAccuracy": round(args_pass / total, 4) if total else 0.0,
+        "effectiveArgsCorrect": sum(row["effectiveArgsOk"] for row in results),
+        "errors": sum(row["error"] is not None for row in results),
+        "completed": completed,
+        "toolAccuracyCompleted": round(tool_pass / completed, 4) if completed else None,
+        "argsAccuracyCompleted": round(args_pass / completed, 4) if completed else None,
         "p50Seconds": round(p50, 3),
         "p95Seconds": round(p95, 3),
         "results": results,

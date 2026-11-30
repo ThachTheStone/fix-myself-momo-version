@@ -55,6 +55,7 @@ class LLMClientProtocol(Protocol):
         target: ModelTarget,
         timeout_s: float,
         max_tokens: int,
+        response_format: dict[str, Any] | None = None,
     ) -> LLMResponse: ...
 
 
@@ -72,6 +73,7 @@ class LiteLLMClient:
         target: ModelTarget,
         timeout_s: float,
         max_tokens: int,
+        response_format: dict[str, Any] | None = None,
     ) -> LLMResponse:
         kwargs: dict[str, Any] = {
             "messages": messages,
@@ -82,6 +84,8 @@ class LiteLLMClient:
             "num_retries": 0,
             "max_retries": 0,
         }
+        if response_format is not None:
+            kwargs["response_format"] = response_format
 
         if target == "small":
             is_qwen3 = "qwen3" in self._settings.small_model_name.lower()
@@ -190,6 +194,7 @@ class ModelRouter:
         *,
         task_kind: TaskKind = "chat",
         force_cloud: bool = False,
+        response_format: dict[str, Any] | None = None,
     ) -> LLMResponse:
         mode = self._settings.router_mode
         needs_cloud = force_cloud or task_kind != "chat"
@@ -201,20 +206,16 @@ class ModelRouter:
                     "Tác vụ cần model cloud nhưng ROUTER_MODE đang đặt là small_only",
                 )
             try:
-                await asyncio.wait_for(self._semaphore.acquire(), timeout=0.001)
+                await asyncio.wait_for(
+                    self._semaphore.acquire(), timeout=self._settings.small_queue_timeout_s
+                )
             except TimeoutError as exc:
                 raise RouterError(
                     "MODEL_UNAVAILABLE",
                     "Trợ lý đang bận, thử lại sau 1 phút",
                 ) from exc
             try:
-                resp = await self._client.complete(
-                    messages,
-                    tools,
-                    target="small",
-                    timeout_s=self._settings.small_timeout_s,
-                    max_tokens=self._settings.max_response_tokens,
-                )
+                resp = await self._complete_small(messages, tools)
                 self.last_target = "small"
                 return resp
             except Exception as exc:
@@ -235,13 +236,7 @@ class ModelRouter:
 
             if acquired:
                 try:
-                    resp = await self._client.complete(
-                        messages,
-                        tools,
-                        target="small",
-                        timeout_s=self._settings.small_timeout_s,
-                        max_tokens=self._settings.max_response_tokens,
-                    )
+                    resp = await self._complete_small(messages, tools, retries=0)
                     self.last_target = "small"
                     return resp
                 except Exception:
@@ -258,10 +253,48 @@ class ModelRouter:
                     target=target,
                     timeout_s=self._settings.cloud_timeout_s,
                     max_tokens=self._settings.max_response_tokens,
+                    **({"response_format": response_format} if response_format is not None else {}),
                 )
                 self.last_target = target
                 return resp
             except Exception:
                 continue
 
+        if mode in ("cloud_only", "hybrid") and not needs_cloud:
+            try:
+                await asyncio.wait_for(
+                    self._semaphore.acquire(), timeout=self._settings.small_queue_timeout_s
+                )
+                try:
+                    resp = await self._complete_small(messages, tools)
+                    self.last_target = "small"
+                    return resp
+                finally:
+                    self._semaphore.release()
+            except Exception:
+                pass
+
         raise RouterError("MODEL_UNAVAILABLE", "Trợ lý đang bận, thử lại sau 1 phút")
+
+    async def _complete_small(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, retries: int = 1
+    ) -> LLMResponse:
+        for attempt in range(retries + 1):
+            try:
+                return await self._client.complete(
+                    messages, tools, target="small", timeout_s=self._settings.small_timeout_s,
+                    max_tokens=self._settings.max_response_tokens,
+                )
+            except (
+                TimeoutError,
+                ConnectionError,
+                httpx.TimeoutException,
+                httpx.NetworkError,
+                litellm.Timeout,
+                litellm.APIConnectionError,
+                litellm.ServiceUnavailableError,
+            ):
+                if attempt == retries:
+                    raise
+                await asyncio.sleep(1)
+        raise RuntimeError("Không thể gọi model")

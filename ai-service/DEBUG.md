@@ -1,5 +1,20 @@
 # Chạy và kiểm tra AI service
 
+## Chọn model và giới hạn lượt chat
+
+`ROUTER_MODE=cloud_only` ưu tiên cloud và cloud dự phòng, sau đó dùng local cho chat
+nếu cả hai không khả dụng. `ROUTER_MODE=hybrid` ưu tiên local rồi đến cloud.
+`ROUTER_MODE=small_only` chỉ dùng local. Cài model local bằng
+`ollama pull qwen2.5:3b` và để Ollama chạy khi cần dùng local.
+
+Mặc định local xử lý một yêu cầu mỗi lần, chờ tối đa 300 giây để lấy lượt và
+180 giây cho mỗi lần gọi model. Có thể điều chỉnh `SMALL_MAX_CONCURRENCY`,
+`SMALL_QUEUE_TIMEOUT_S`, `SMALL_TIMEOUT_S` theo máy. `DAILY_MESSAGE_LIMIT=0`
+bỏ giới hạn lượt chat của service, còn hạn mức cloud do nhà cung cấp áp dụng.
+
+Eval hiện tại của Qwen2.5 3B chưa đạt tiêu chí chất lượng, đặc biệt với ngày giờ
+và yêu cầu nhiều bước. Cần kiểm thử trên máy demo và dữ liệu thật trước khi dùng.
+
 Chạy các lệnh trong thư mục `ai-service`. Tạo `.env` từ `.env.example` và cấu hình `BE_BASE_URL`, `ROUTER_MODE` và model tương ứng trước khi chạy. Với Docker Desktop và BE/Ollama chạy trên máy host, dùng `http://host.docker.internal:8001` và `http://host.docker.internal:11434/v1`. Với các container chung mạng, dùng tên dịch vụ và cổng nội bộ.
 
 ```sh
@@ -24,6 +39,7 @@ Dùng phiên quản trị có quyền tạo role và `SET ROLE ai_service` để
 
 ```sh
 psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f migrations/001_ai_schema.sql
+psql "$ADMIN_DATABASE_URL" -X -v ON_ERROR_STOP=1 -f migrations/002_pending_retry.sql
 ```
 
 Đặt mật khẩu riêng cho `ai_service` bằng `\password ai_service` trong phiên `psql` quản trị. Role dùng `search_path = pg_catalog, ai`. Khi ứng dụng đã kết nối `PostgresStore`, cấp cho store URL dùng tài khoản Postgres `ai_service`. Bản hiện tại khởi động với `InMemoryStore`. Nếu migration báo quyền hiệu lực trên `public`, chuyển thông báo cho chủ schema BE để rà ACL, kể cả grant qua `PUBLIC`.
