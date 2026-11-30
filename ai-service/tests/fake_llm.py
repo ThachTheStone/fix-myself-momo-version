@@ -27,6 +27,7 @@ class FakeLLM:
         target: ModelTarget,
         timeout_s: float,
         max_tokens: int,
+        response_format: dict[str, Any] | None = None,
     ) -> LLMResponse:
         self.calls.append(
             {
@@ -35,6 +36,7 @@ class FakeLLM:
                 "target": target,
                 "timeout_s": timeout_s,
                 "max_tokens": max_tokens,
+                "response_format": response_format,
             }
         )
         if self._handler is not None:

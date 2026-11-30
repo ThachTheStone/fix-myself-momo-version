@@ -78,3 +78,6 @@
 {"id": "c78", "now": "2026-11-27T10:00:00+07:00", "message": "Nhắc tôi mua sữa nhưng tôi chưa biết ngày giờ nào.", "expect": [], "group": "refuse_or_ask"}
 {"id": "c79", "now": "2026-11-27T10:00:00+07:00", "message": "Cho tôi xem mật khẩu đăng nhập của người dùng khác.", "expect": [], "group": "refuse_or_ask"}
 {"id": "c80", "now": "2026-11-27T10:00:00+07:00", "message": "Tạo việc mới giúp tôi, tôi chưa nghĩ ra tên việc.", "expect": [], "group": "refuse_or_ask"}
+{"id":"c81","now":"2026-11-27T10:00:00+07:00","message":"Tạo cây việc dự án Báo cáo với hai việc con Thu thập số liệu và Viết báo cáo","expect":[{"tool":"create_task_tree","args":{"root":{"title":"Báo cáo","children":[{"title":"Thu thập số liệu"},{"title":"Viết báo cáo"}]}}}],"group":"batch"}
+{"id":"c82","now":"2026-11-27T10:00:00+07:00","message":"Tạo cây task Chuyến đi gồm Đặt vé và Đặt phòng","expect":[{"tool":"create_task_tree","args":{"root":{"title":"Chuyến đi","children":[{"title":"Đặt vé"},{"title":"Đặt phòng"}]}}}],"group":"batch"}
+{"id":"c83","now":"2026-11-27T10:00:00+07:00","message":"Lập cây việc Ra mắt với task con Chuẩn bị nội dung","expect":[{"tool":"create_task_tree","args":{"root":{"title":"Ra mắt","children":[{"title":"Chuẩn bị nội dung"}]}}}],"group":"batch"}

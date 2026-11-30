@@ -21,6 +21,7 @@ class PendingActionRecord:
     status: Literal["pending", "approved", "rejected", "expired"]
     expires_at: datetime
     created_at: datetime
+    retry_locked: bool = False
 
 
 @dataclass
@@ -158,6 +159,20 @@ class InMemoryStore:
             return "EXPIRED", rec
         rec.status = new_status
         return "OK", rec
+
+    async def claim_approval(
+        self, action_id: str, user_id: str, args: dict[str, Any], now: datetime
+    ) -> tuple[Literal["OK", "NOT_FOUND", "EXPIRED"], PendingActionRecord | None]:
+        status, record = await self.transition_pending_status(action_id, user_id, "approved", now)
+        if status == "OK" and record is not None:
+            record.args = args
+        return status, record
+
+    async def reopen_approval(self, action_id: str, user_id: str) -> None:
+        record = self._pending_actions.get(action_id)
+        if record is not None and record.user_id == user_id and record.status == "approved":
+            record.status = "pending"
+            record.retry_locked = True
 
     async def update_conversation_summary(
         self, user_id: str, conversation_id: str, summary: str

@@ -307,6 +307,33 @@ async def test_max_six_tool_steps_stops_loop() -> None:
     assert any(e.event == "text" and "6 bước" in e.data["delta"] for e in events)
 
 
+async def test_multiple_tool_calls_in_one_response_respect_limit() -> None:
+    be_app, _ = create_fake_be_app()
+    calls = [
+        ToolCallSpec(id=str(index), name="list_tasks", arguments={})
+        for index in range(8)
+    ]
+    client = FakeLLM(responses=[LLMResponse(tool_calls=calls), LLMResponse(content="Xong")])
+    settings = Settings(router_mode="small_only", max_tool_steps=6)
+    store = InMemoryStore()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as http_client:
+        events = [
+            event
+            async for event in handle_turn(
+                user_id="u1", jwt="tok-1", message="liệt kê", conversation_id="c1",
+                settings=settings, store=store, router=ModelRouter(settings, client=client),
+                registry=build_phase1_registry(), be=BEClient(http_client, base_url="http://fake-be"),
+                now=FIXED_NOW,
+            )
+        ]
+    assert sum(event.event == "tool_done" for event in events) == 6
+    assert events[-1].data["toolCalls"] == 6
+    _, sent = await store.get_context("u1", "c1")
+    assistant = next(message for message in sent if message.get("tool_calls"))
+    assert len(assistant["tool_calls"]) == 6
+    assert any(event.event == "text" and "giới hạn" in event.data["delta"] for event in events)
+
+
 async def test_quota_exceeded_blocks_llm_call() -> None:
     be_app, _ = create_fake_be_app()
     fake_llm = FakeLLM()

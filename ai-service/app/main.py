@@ -8,7 +8,9 @@ from fastapi import FastAPI
 
 from app.api.actions import router as actions_router
 from app.api.chat import router as chat_router
+from app.api.documents import router as documents_router
 from app.api.health import router as health_router
+from app.api.proactive import router as proactive_router
 from app.config import Settings, get_settings
 from app.llm.router import LLMClientProtocol, ModelRouter
 from app.store.memory import InMemoryStore
@@ -47,8 +49,10 @@ def create_app(
 
     app = FastAPI(title="Fix Myself AI Service", version="0.1.0", lifespan=lifespan)
     app.include_router(chat_router)
+    app.include_router(documents_router)
     app.include_router(actions_router)
     app.include_router(health_router)
+    app.include_router(proactive_router)
     return app
 
 

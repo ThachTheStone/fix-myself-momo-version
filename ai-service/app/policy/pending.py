@@ -99,12 +99,19 @@ async def prepare_approval(
 
     raw_args = edited_args if edited_args is not None else existing.args
     try:
-        validated_args = tool.args_model.model_validate(raw_args, context={"now": current_now})
+        validation_time = existing.created_at if existing.retry_locked else current_now
+        validated_args = tool.args_model.model_validate(raw_args, context={"now": validation_time})
     except (ValueError, ValidationError) as exc:
         raise PendingActionError(422, "TOOL_ARGS_INVALID", str(exc)) from exc
 
-    status, record = await store.transition_pending_status(
-        action_id, user_id, "approved", current_now
+    normalized_args = validated_args.model_dump(mode="json", by_alias=True, exclude_none=True)
+    if existing.retry_locked and normalized_args != existing.args:
+        raise PendingActionError(
+            409, "RETRY_ARGS_LOCKED", "Thử lại cần giữ nguyên nội dung đã duyệt trước đó."
+        )
+
+    status, record = await store.claim_approval(
+        action_id, user_id, normalized_args, current_now
     )
     if status == "EXPIRED":
         raise PendingActionError(410, "PENDING_EXPIRED", "Yêu cầu duyệt đã hết hạn")

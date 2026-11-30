@@ -152,6 +152,35 @@ class PostgresStore:
             status=row["status"],
             expires_at=expires_at,
             created_at=created_at,
+            retry_locked=bool(row.get("retry_locked", False)),
+        )
+
+    async def claim_approval(
+        self, action_id: str, user_id: str, args: dict[str, Any], now: datetime
+    ) -> tuple[Literal["OK", "NOT_FOUND", "EXPIRED"], PendingActionRecord | None]:
+        row = await self._pool.fetchrow(
+            """
+            UPDATE ai.pending_action SET status = 'approved', args = $3::jsonb
+            WHERE id = $1 AND user_id = $2 AND status = 'pending' AND expires_at >= $4
+              AND (NOT retry_locked OR args = $3::jsonb)
+            RETURNING id
+            """,
+            action_id, user_id, json.dumps(args, ensure_ascii=False), now,
+        )
+        if row is not None:
+            return "OK", await self.get_pending_action(action_id, user_id)
+        existing = await self.get_pending_action(action_id, user_id)
+        if existing is not None and existing.status == "pending" and now > existing.expires_at:
+            return "EXPIRED", existing
+        return "NOT_FOUND", existing
+
+    async def reopen_approval(self, action_id: str, user_id: str) -> None:
+        await self._pool.execute(
+            """
+            UPDATE ai.pending_action SET status = 'pending', retry_locked = true
+            WHERE id = $1 AND user_id = $2 AND status = 'approved'
+            """,
+            action_id, user_id,
         )
 
     async def transition_pending_status(
