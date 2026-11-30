@@ -6,11 +6,13 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
+import pytest
 
 from app.agent.loop import handle_turn
 from app.config import Settings
 from app.llm.router import LLMResponse, ModelRouter
 from app.main import create_app
+from app.policy import permission
 from app.store.memory import InMemoryStore, PendingActionRecord
 from app.tools.be_client import BEClient
 from app.tools.server_tools import build_p0_registry
@@ -68,9 +70,19 @@ def _jwt_for(sub: str) -> str:
     return f"{header}.{payload}.sig"
 
 
-async def test_approve_executes_tool_and_blocks_double_approve() -> None:
+async def test_approve_executes_tool_and_blocks_double_approve(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Ca biên 6: approve lần 1 chạy tool trên BE giả; lần 2 trả 404 PENDING_NOT_FOUND."""
     be_state = FakeBEState()
+    checks = []
+    original_check = permission.check
+
+    def check(tool, mode, source):
+        checks.append(tool.name)
+        return original_check(tool, mode, source)
+
+    monkeypatch.setattr(permission, "check", check)
     jwt_a = _jwt_for("user-a")
     be_state.tasks["t1"] = {
         "id": "t1",
@@ -110,6 +122,7 @@ async def test_approve_executes_tool_and_blocks_double_approve() -> None:
     assert events[-1][0] == "done"
     assert "deletedAt" in be_state.tasks["t1"]
     assert len(be_state.action_logs) == 1
+    assert checks == ["delete_task"]
     assert r2.status_code == 404
     assert r2.json()["detail"]["code"] == "PENDING_NOT_FOUND"
 

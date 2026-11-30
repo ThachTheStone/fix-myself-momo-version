@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -10,7 +11,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
-from app.agent.loop import execute_approved_tool
+from app.agent.loop import run_tool
 from app.api.chat import _extract_bearer_token, _extract_user_id_from_jwt
 from app.policy.pending import PendingActionError, prepare_approval, reject_pending_action
 from app.tools.be_client import BEError
@@ -63,23 +64,49 @@ async def approve_action(
         last_write_turn_id=state.store.get_last_write_turn_id(user_id, record.turn_id),
     )
 
-    async def event_generator() -> AsyncIterator[dict[str, str]]:
+    async def execute():
         try:
-            events = await execute_approved_tool(
+            result = await run_tool(
                 registry=state.registry,
+                store=state.store,
+                settings=state.settings,
                 tool_name=record.tool,
-                validated_args=validated_args,
+                raw_args=validated_args.model_dump(mode="json", by_alias=True, exclude_none=True),
                 ctx=ctx,
+                mode="ask_always",
+                source=record.source,
+                now=record.created_at if record.retry_locked else current_now,
+                approved=True,
             )
-            for ev in events:
+            if result.schema_error:
+                raise ValueError("Tham số thao tác không hợp lệ")
+            return result
+        except BaseException:
+            await state.store.reopen_approval(action_id, user_id)
+            raise
+
+    task = asyncio.create_task(execute())
+    task.add_done_callback(
+        lambda completed: completed.exception() if not completed.cancelled() else None
+    )
+
+    async def event_generator() -> AsyncIterator[dict[str, str]]:
+        tool_calls = 0
+        try:
+            result = await asyncio.shield(task)
+            for ev in result.events:
                 yield {"event": ev.event, "data": json.dumps(ev.data, ensure_ascii=False)}
+            tool_calls = 1
         except BEError as exc:
             err = {"code": exc.code, "message": exc.message}
+            yield {"event": "error", "data": json.dumps(err, ensure_ascii=False)}
+        except Exception:
+            err = {"code": "ACTION_RETRY", "message": "Không thể hoàn tất, hãy thử lại."}
             yield {"event": "error", "data": json.dumps(err, ensure_ascii=False)}
         done_payload = {
             "turnId": record.turn_id,
             "model": state.router.last_target,
-            "toolCalls": 1,
+            "toolCalls": tool_calls,
         }
         yield {"event": "done", "data": json.dumps(done_payload, ensure_ascii=False)}
 

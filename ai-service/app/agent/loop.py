@@ -82,26 +82,6 @@ async def _execute_tool_and_build_events(
     return events, summary, be_res
 
 
-async def execute_approved_tool(
-    *,
-    registry: ToolRegistry,
-    tool_name: str,
-    validated_args: BaseModel,
-    ctx: ToolContext,
-) -> list[SSEEvent]:
-    """Thực thi tool đã được người dùng duyệt qua pending_action ([INV-HARNESS-01])."""
-    tool = registry.get(tool_name)
-    if tool is None:
-        return [
-            SSEEvent(
-                event="error",
-                data={"code": "UNKNOWN_TOOL", "message": f"Không tồn tại tool '{tool_name}'"},
-            )
-        ]
-    events, _, _ = await _execute_tool_and_build_events(tool, validated_args, ctx)
-    return events
-
-
 async def run_tool(
     *,
     registry: ToolRegistry,
@@ -113,6 +93,7 @@ async def run_tool(
     mode: Mode,
     source: Source,
     now: datetime,
+    approved: bool = False,
 ) -> ToolExecutionResult:
     """Đường duy nhất thực thi tool: schema -> permission.check -> BE/pending ([INV-HARNESS-01])."""
     tool = registry.get(tool_name)
@@ -138,7 +119,7 @@ async def run_tool(
         )
 
     decision = permission.check(tool, mode, source)
-    if decision == "ask":
+    if decision == "ask" and not approved:
         action_uuid = str(uuid.uuid4())
         dumped_args = validated_args.model_dump(mode="json", by_alias=True, exclude_none=True)
         expires_at = now + timedelta(minutes=settings.pending_ttl_min)
@@ -259,16 +240,37 @@ async def handle_turn(
     source: Source = "chat",
     task_kind: TaskKind = "chat",
     now: datetime | None = None,
+    count_quota: bool = True,
 ) -> AsyncIterator[SSEEvent]:
     """Xử lý lượt chat và phát SSE (QĐ-HARNESS-010, [INV-HARNESS-07], [INV-HARNESS-08])."""
     current_now = now or datetime.now(VN_TZ)
     turn_id = str(uuid.uuid4())
     today_str = current_now.astimezone(VN_TZ).date().isoformat()
     tool_calls_count = 0
+    tool_attempts = 0
+    turn_model = "small"
 
-    allowed, _ = await store.check_and_increment_quota(
-        user_id, today_str, settings.daily_message_limit
-    )
+    greetings = {
+        "hi": "Chào bạn! Mình có thể giúp gì cho bạn?",
+        "hello": "Chào bạn! Mình có thể giúp gì cho bạn?",
+        "chào": "Chào bạn! Mình có thể giúp gì cho bạn?",
+        "bye": "Tạm biệt bạn nhé!",
+    }
+    greeting = greetings.get(message.strip().lower().strip("!., ")) if source == "chat" else None
+    if greeting:
+        await _persist_turn_and_summary(
+            store, user_id, conversation_id, turn_id,
+            [{"role": "user", "content": message}, {"role": "assistant", "content": greeting}],
+        )
+        yield SSEEvent(event="text", data={"delta": greeting})
+        yield SSEEvent(event="done", data={"turnId": turn_id, "model": "small", "toolCalls": 0})
+        return
+
+    allowed = True
+    if count_quota and settings.daily_message_limit > 0:
+        allowed, _ = await store.check_and_increment_quota(
+            user_id, today_str, settings.daily_message_limit
+        )
     if not allowed:
         yield SSEEvent(
             event="error",
@@ -279,7 +281,7 @@ async def handle_turn(
         )
         yield SSEEvent(
             event="done",
-            data={"turnId": turn_id, "model": router.last_target, "toolCalls": 0},
+            data={"turnId": turn_id, "model": turn_model, "toolCalls": 0},
         )
         return
 
@@ -291,7 +293,7 @@ async def handle_turn(
         yield SSEEvent(event="error", data={"code": exc.code, "message": exc.message})
         yield SSEEvent(
             event="done",
-            data={"turnId": turn_id, "model": router.last_target, "toolCalls": 0},
+            data={"turnId": turn_id, "model": turn_model, "toolCalls": 0},
         )
         return
 
@@ -319,13 +321,14 @@ async def handle_turn(
                 task_kind=task_kind,
                 force_cloud=force_cloud,
             )
+            turn_model = resp.model_target
         except RouterError as exc:
             yield SSEEvent(event="error", data={"code": exc.code, "message": exc.message})
             yield SSEEvent(
                 event="done",
                 data={
                     "turnId": turn_id,
-                    "model": router.last_target,
+                    "model": turn_model,
                     "toolCalls": tool_calls_count,
                 },
             )
@@ -340,13 +343,13 @@ async def handle_turn(
                 event="done",
                 data={
                     "turnId": turn_id,
-                    "model": router.last_target,
+                    "model": turn_model,
                     "toolCalls": tool_calls_count,
                 },
             )
             return
 
-        if step == settings.max_tool_steps:
+        if step == settings.max_tool_steps or tool_attempts >= settings.max_tool_steps:
             summary_text = (
                 "Đã chạm giới hạn 6 bước. Đã thực hiện: " + "; ".join(done_summaries)
                 if done_summaries
@@ -362,12 +365,13 @@ async def handle_turn(
                 event="done",
                 data={
                     "turnId": turn_id,
-                    "model": router.last_target,
+                    "model": turn_model,
                     "toolCalls": tool_calls_count,
                 },
             )
             return
 
+        tool_calls = resp.tool_calls[: settings.max_tool_steps - tool_attempts]
         assistant_msg: dict[str, Any] = {
             "role": "assistant",
             "content": resp.content or None,
@@ -384,14 +388,15 @@ async def handle_turn(
                         ),
                     },
                 }
-                for tc in resp.tool_calls
+                for tc in tool_calls
             ],
         }
         msgs.append(assistant_msg)
         turn_messages.append(assistant_msg)
 
         abort_after_retries = False
-        for tc in resp.tool_calls:
+        for tc in tool_calls:
+            tool_attempts += 1
             try:
                 result = await run_tool(
                     registry=registry,
@@ -410,7 +415,7 @@ async def handle_turn(
                     event="done",
                     data={
                         "turnId": turn_id,
-                        "model": router.last_target,
+                        "model": turn_model,
                         "toolCalls": tool_calls_count,
                     },
                 )
@@ -449,6 +454,20 @@ async def handle_turn(
             msgs.append(tool_msg)
             turn_messages.append(tool_msg)
 
+        if len(tool_calls) < len(resp.tool_calls):
+            summary_text = (
+                "Đã chạm giới hạn thao tác cho một lượt. "
+                "Bạn gửi tiếp yêu cầu nếu cần làm thêm nhé."
+            )
+            yield SSEEvent(event="text", data={"delta": summary_text})
+            turn_messages.append({"role": "assistant", "content": summary_text})
+            await _persist_turn_and_summary(store, user_id, conversation_id, turn_id, turn_messages)
+            yield SSEEvent(
+                event="done",
+                data={"turnId": turn_id, "model": turn_model, "toolCalls": tool_calls_count},
+            )
+            return
+
         if abort_after_retries:
             fallback_msg = "Mình chưa hiểu đúng tham số yêu cầu, bạn kiểm tra và nói rõ lại nhé."
             yield SSEEvent(event="text", data={"delta": fallback_msg})
@@ -458,7 +477,7 @@ async def handle_turn(
                 event="done",
                 data={
                     "turnId": turn_id,
-                    "model": router.last_target,
+                    "model": turn_model,
                     "toolCalls": tool_calls_count,
                 },
             )
