@@ -89,6 +89,8 @@ Lượt sửa câu trả lời về quyền duyệt dùng `risk-upsampling-5000.
 
 Lượt sửa phân biệt câu hỏi thuận/ngược dùng `risk-polarity-upsampling-5000.jsonl` và `risk-upsampling-2500.jsonl`, là các tập gốc tương ứng được lặp 5.000 và 2.500 lần. Các tập trung gian nằm trong `training/runs/`, không phải câu độc lập và có hash trong metadata lượt chạy.
 
+Lượt này được dừng sau checkpoint 30/40 khi ổ hệ thống gần hết chỗ do áp lực bộ nhớ. Bộ nạp nay dùng chung đối tượng cho các dòng JSON giống hệt nhau mà vẫn giữ số dòng, thứ tự và thứ tự lấy mẫu; trên tập đang dùng, 247.436 dòng có 10.417 đối tượng, đỉnh cấp phát Python đo bằng `tracemalloc` khoảng 17,6 MiB. Tiếp tục từ `checkpoint-30` với cùng tập dữ liệu, seed 117 và `--start-example 30`; optimizer khởi tạo lại, nên không phải khôi phục chính xác trạng thái tối ưu hóa của lượt bị dừng.
+
 Tùy chọn `--recover-tool-calls` của `eval/run_eval.py` thử khôi phục một lời gọi tool bị thiếu đúng dấu `}` cuối từ token bytes do endpoint trả về. Runtime chỉ bật bằng `SMALL_RECOVER_TOOL_CALLS=true` và mặc định tắt; endpoint phải hỗ trợ logprobs. Việc khôi phục không bỏ qua kiểm tra schema hay chính sách Ask/Auto. Chỉ cân nhắc bật sau khi đánh giá model và endpoint cụ thể; kết quả thử V9 cùng các giới hạn nằm trong `RESULTS.md`.
 
 Tùy chọn eval `--policy-hint` thử thêm mô tả quy tắc duyệt Ask/Auto vào prompt. Tùy chọn này chỉ phục vụ so sánh model, mặc định tắt và chưa thay đổi prompt của service; cần kiểm thử câu trả lời, hồi quy và thời gian trước khi cân nhắc áp dụng.

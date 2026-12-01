@@ -10,6 +10,7 @@ from training.generate_final_holdout import ACTIONS as FINAL_ACTIONS
 from training.generate_final_holdout import DAYS as FINAL_DAYS
 from training.generate_time_data import varied
 from training.sampling import is_focused_task, selected_indices, training_indices
+from training.sampling import read_rows as read_compact_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -115,6 +116,22 @@ def test_selected_indices_match_full_shuffle_including_wraparound() -> None:
     start, count = len(shuffled) - 3, 12
     expected = [shuffled[(start + offset) % len(shuffled)] for offset in range(count)]
     assert selected_indices(rows, repeats=3, seed=42, start=start, count=count) == expected
+
+
+def test_repeated_rows_share_storage_without_changing_samples(tmp_path) -> None:
+    first = {"message": "Tạo task mua sữa ngày mai", "expect": [{"tool": "create_task"}]}
+    second = {"message": "Xin chào", "expect": []}
+    path = tmp_path / "repeated.jsonl"
+    path.write_text(
+        "\n".join(json.dumps(x, ensure_ascii=False) for x in [first, second, first]) + "\n",
+        encoding="utf-8",
+    )
+    rows = read_compact_rows(path)
+    assert rows == [first, second, first]
+    assert rows[0] is rows[2]
+    assert selected_indices(rows, repeats=3, seed=42, start=2, count=12) == selected_indices(
+        [first, second, first], repeats=3, seed=42, start=2, count=12
+    )
 
 
 def test_varied_time_dataset_and_holdout_are_separate_and_reproducible() -> None:

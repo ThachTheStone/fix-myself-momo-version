@@ -25,15 +25,9 @@ from peft import LoraConfig, PeftModel, get_peft_model, prepare_model_for_kbit_t
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig  # noqa: E402
 
 from app.agent.prompt import build_system_prompt  # noqa: E402
-from training.sampling import selected_indices  # noqa: E402
+from training.sampling import read_rows, selected_indices  # noqa: E402
 
 MODEL = "Qwen/Qwen2.5-3B-Instruct"
-
-
-def read_rows(path: Path) -> list[dict]:
-    return [
-        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
-    ]
 
 
 def encode_case(

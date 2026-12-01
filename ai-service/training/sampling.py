@@ -2,9 +2,25 @@
 
 from __future__ import annotations
 
+import json
 import random
 import unicodedata
+from pathlib import Path
 from typing import Any
+
+
+def read_rows(path: Path) -> list[dict[str, Any]]:
+    """Reuse immutable-by-convention rows when identical lines are repeated."""
+    rows: list[dict[str, Any]] = []
+    cache: dict[str, dict[str, Any]] = {}
+    with path.open(encoding="utf-8") as source:
+        for line in source:
+            if not line.strip():
+                continue
+            if line not in cache:
+                cache[line] = json.loads(line)
+            rows.append(cache[line])
+    return rows
 
 
 def is_focused_task(row: dict[str, Any]) -> bool:
