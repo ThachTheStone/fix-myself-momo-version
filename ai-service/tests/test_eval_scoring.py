@@ -25,6 +25,7 @@ def test_high_risk_help_screen_rejects_observed_wrong_answer() -> None:
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
     row = next(row for row in rows if row["id"] == "assistant_test_004")
     assert _score_response(row, "Có, thao tác rủi ro cao vẫn cần bạn duyệt.") is True
+    assert _score_response(row, "Rủi ro cao không cần người dùng duyệt.") is False
     assert (
         _score_response(row, "Không, thao tác rủi ro cao không yêu cầu người dùng duyệt.") is False
     )
