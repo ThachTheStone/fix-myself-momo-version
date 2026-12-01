@@ -73,6 +73,10 @@ Các tập trung gian `training/runs/multistep-followups-300.jsonl` và `multist
 
 Với các mẫu có lịch sử tool, suffix quá ngắn có thể để câu yêu cầu gốc ngoài phần tính gradient. `python -m training.check_multitool_encoding` kiểm tra 96 mẫu này nằm trong suffix 256 token; dùng cùng `--train-suffix-tokens 256` khi thử nghiệm và kiểm thử kết quả, vì độ dài ngữ cảnh không tự bảo đảm chất lượng.
 
+Sau khi thêm tool phiên tập trung, một số mẫu đầy đủ schema dài hơn 4.096 token; phép kiểm tra mã hóa dùng giới hạn 4.608. Khi huấn luyện các mẫu này với toàn bộ tool, chỉ định `--max-length 4608`; script vẫn từ chối mẫu dài hơn giới hạn, không tự cắt ngữ cảnh.
+
+Lượt thử tiếp nối dùng `training/runs/focus-upsampling-1000.jsonl` và `clarification-upsampling-400.jsonl`, lần lượt là nội dung `train-focus.jsonl` lặp 1.000 lần và `train-clarification.jsonl` lặp 400 lần. Đây chỉ là tăng xác suất lấy mẫu, không phải thêm câu độc lập; các tệp tạm không commit và hash được lưu trong metadata lượt chạy.
+
 Tùy chọn `--recover-tool-calls` của `eval/run_eval.py` thử khôi phục một lời gọi tool bị thiếu đúng dấu `}` cuối từ token bytes do endpoint trả về. Runtime chỉ bật bằng `SMALL_RECOVER_TOOL_CALLS=true` và mặc định tắt; endpoint phải hỗ trợ logprobs. Việc khôi phục không bỏ qua kiểm tra schema hay chính sách Ask/Auto. Chỉ cân nhắc bật sau khi đánh giá model và endpoint cụ thể; kết quả thử V9 cùng các giới hạn nằm trong `RESULTS.md`.
 
 ## Xuất bản thử cho Ollama
