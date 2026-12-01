@@ -13,7 +13,7 @@ Model nền [Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruc
 - `train-clarification.jsonl`: 25 cách diễn đạt bổ sung cho yêu cầu thiếu thông tin; tập này chưa tự động được dùng, phải chỉ định khi huấn luyện.
 - `train-regression.jsonl`: 504 ví dụ tổng hợp bổ sung về thời lượng, ưu tiên và giữ tên task, tạo bằng `generate_regression_data.py`; `regression-new-test.jsonl` gồm 72 câu với chủ đề và ngày khác, dành để kiểm tra. Các ví dụ huấn luyện lặp cách diễn đạt qua nhiều ngày, không phải 504 câu độc lập.
 - `train-content-diverse.jsonl`: 1.290 ví dụ tổng hợp với 48 chủ đề bổ sung; `content-new-test.jsonl` có 189 câu với 8 chủ đề và ngày khác, tạo bằng `generate_content_diversity.py`. Hai tập vẫn dùng chung mẫu câu tổng hợp nên không thay thế kiểm thử bằng lời nói của người dùng thật.
-- `train-multistep-diverse.jsonl`: 192 mẫu tổng hợp về tìm rồi hoàn thành, đổi ưu tiên, sửa hạn hoặc tạo nhắc nhở; `multistep-new-test.jsonl` có 16 câu với chủ đề, mã task và ngày riêng. Các ví dụ huấn luyện gồm cả bước tìm kiếm và bước tiếp theo sau kết quả giả lập; bộ này chưa được dùng để huấn luyện model tại thời điểm ghi kết quả.
+- `train-multistep-diverse.jsonl`: 192 mẫu tổng hợp về tìm rồi hoàn thành, đổi ưu tiên, sửa hạn hoặc tạo nhắc nhở; `multistep-new-test.jsonl` có 16 câu với chủ đề, mã task và ngày riêng. Các ví dụ huấn luyện gồm cả bước tìm kiếm và bước tiếp theo sau kết quả giả lập; kết quả các lượt thử được ghi trong `RESULTS.md`.
 - `new-test.jsonl`: 312 câu kiểm tra mới với nội dung và mốc ngày tách riêng khỏi tập train. 20 câu đầu (`dev-20.jsonl`) dùng để quyết định các vòng tiếp theo; 292 câu còn lại (`final-test.jsonl`) là phần còn lại, nhưng có thể cùng chủ đề/câu chữ với tập dev ở ngày khác.
 - `fresh-test.jsonl`: 156 câu mới có cả chủ đề lẫn ngày khác tập train và tập thử nhanh, dùng cho kiểm tra tổng quát cuối. Không dùng các bộ test để huấn luyện.
 - `time-test.jsonl`: 215 câu test giờ tham chiếu đa dạng, với chủ đề và ngày riêng. Các tập vẫn là dữ liệu tổng hợp dùng chung kiểu câu, không thay thế kiểm thử với yêu cầu thực tế.
@@ -65,6 +65,8 @@ Tham số `--focus-repeats 3` giữ toàn bộ dữ liệu train được chọn
 Có thể lặp `--additional-data` để chọn nhiều tập bổ sung; không đưa bất kỳ tệp `*test*.jsonl` nào vào lệnh huấn luyện. Script lưu SHA-256 của từng tập, prompt và schema; nó từ chối lưu adapter cuối nếu các tệp này thay đổi trong lúc chạy.
 
 Ở lượt thử hỏi lại tiếp theo V11, tập `training/runs/clarification-upsampling-500.jsonl` được tạo bằng cách lặp nguyên nội dung `train-clarification.jsonl` 500 lần; đây là tăng xác suất chọn mẫu, không phải 12.500 câu độc lập. Tệp trung gian nằm trong `runs` và không được commit; có thể tạo lại từ dữ liệu gốc trước khi tái lập lượt chạy.
+
+Tập trung gian `training/runs/multistep-followups-300.jsonl` được tạo bằng cách chọn 96 dòng có `messages` trong `train-multistep-diverse.jsonl`, rồi lặp 300 lần theo thứ tự gốc. Đây là tăng tần suất mẫu sau kết quả tool, không phải thêm câu độc lập; file tạm không nằm trong Git và SHA-256 được ghi trong metadata huấn luyện.
 
 Tùy chọn `--recover-tool-calls` của `eval/run_eval.py` thử khôi phục một lời gọi tool bị thiếu đúng dấu `}` cuối từ token bytes do endpoint trả về. Runtime chỉ bật bằng `SMALL_RECOVER_TOOL_CALLS=true` và mặc định tắt; endpoint phải hỗ trợ logprobs. Việc khôi phục không bỏ qua kiểm tra schema hay chính sách Ask/Auto. Chỉ cân nhắc bật sau khi đánh giá model và endpoint cụ thể; kết quả thử V9 cùng các giới hạn nằm trong `RESULTS.md`.
 
