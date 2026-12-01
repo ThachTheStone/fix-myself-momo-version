@@ -87,6 +87,29 @@ async def test_focus_missing_duration_does_not_write() -> None:
     assert not any(event.event == "client_action" for event in result.events)
 
 
+async def test_proactive_focus_always_waits_for_approval() -> None:
+    be_app, state = create_fake_be_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as client:
+        result = await run_tool(
+            registry=build_p0_registry(),
+            store=InMemoryStore(),
+            settings=Settings(router_mode="small_only", be_base_url="http://fake-be"),
+            tool_name="start_focus_session",
+            raw_args={"durationMin": 25},
+            ctx=ToolContext(
+                user_id="u1",
+                jwt="tok-1",
+                turn_id="turn-1",
+                be=BEClient(client, base_url="http://fake-be"),
+            ),
+            mode="auto",
+            source="proactive",
+            now=FIXED_NOW,
+        )
+    assert not state.focus_sessions
+    assert [event.event for event in result.events] == ["pending_action"]
+
+
 async def test_focus_retry_reuses_backend_idempotency_key() -> None:
     be_app, state = create_fake_be_app()
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as client:
