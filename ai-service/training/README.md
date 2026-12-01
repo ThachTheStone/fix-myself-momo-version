@@ -87,6 +87,8 @@ Lượt bổ sung hướng dẫn dùng `help-upsampling-5000.jsonl` (lặp `trai
 
 Lượt sửa câu trả lời về quyền duyệt dùng `risk-upsampling-5000.jsonl`, `help-upsampling-2000.jsonl` và `multistep-followups-aligned-700.jsonl`, lần lượt lặp tập quyền duyệt 5.000 lần, tập hướng dẫn 2.000 lần và 96 mẫu tiếp nối 700 lần. Các tệp trung gian chỉ tăng tần suất, không phải câu độc lập; kết quả phải so với các bộ kiểm thử tách riêng.
 
+Lượt sửa phân biệt câu hỏi thuận/ngược dùng `risk-polarity-upsampling-5000.jsonl` và `risk-upsampling-2500.jsonl`, là các tập gốc tương ứng được lặp 5.000 và 2.500 lần. Các tập trung gian nằm trong `training/runs/`, không phải câu độc lập và có hash trong metadata lượt chạy.
+
 Tùy chọn `--recover-tool-calls` của `eval/run_eval.py` thử khôi phục một lời gọi tool bị thiếu đúng dấu `}` cuối từ token bytes do endpoint trả về. Runtime chỉ bật bằng `SMALL_RECOVER_TOOL_CALLS=true` và mặc định tắt; endpoint phải hỗ trợ logprobs. Việc khôi phục không bỏ qua kiểm tra schema hay chính sách Ask/Auto. Chỉ cân nhắc bật sau khi đánh giá model và endpoint cụ thể; kết quả thử V9 cùng các giới hạn nằm trong `RESULTS.md`.
 
 Tùy chọn eval `--policy-hint` thử thêm mô tả quy tắc duyệt Ask/Auto vào prompt. Tùy chọn này chỉ phục vụ so sánh model, mặc định tắt và chưa thay đổi prompt của service; cần kiểm thử câu trả lời, hồi quy và thời gian trước khi cân nhắc áp dụng.
