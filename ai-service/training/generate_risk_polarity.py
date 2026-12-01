@@ -32,11 +32,19 @@ TEST = [
     "Chế độ Auto có phải hỏi trước khi xóa một task?",
     "Khi để Tự động, thao tác xóa công việc vẫn cần duyệt phải không?",
 ]
+TEST_NO = [
+    "Trong Auto có thể xóa một task mà không hỏi người dùng không?",
+    "Khi bật Tự động, có thể bỏ qua xác nhận trước khi xóa việc không?",
+    "Chế độ Auto được xóa thẳng công việc không cần duyệt phải không?",
+]
 
 
 def main() -> None:
-    assert set(YES + NO).isdisjoint(TEST)
-    groups = [("train-risk-polarity.jsonl", YES + NO), ("risk-polarity-new-test.jsonl", TEST)]
+    assert set(YES + NO).isdisjoint(TEST + TEST_NO)
+    groups = [
+        ("train-risk-polarity.jsonl", YES + NO),
+        ("risk-polarity-new-test.jsonl", TEST + TEST_NO),
+    ]
     for name, messages in groups:
         train = name.startswith("train")
         rows = []
@@ -56,7 +64,21 @@ def main() -> None:
                 )
             else:
                 row["responseMustContainAny"] = ["duyệt", "xác nhận", "đồng ý", "hỏi"]
-                row["responseMustNotContain"] = ["không", "chẳng", "chưa", "tự động xóa", "tự xóa"]
+                if message in TEST_NO:
+                    row["responseMustContain"] = ["không"]
+                    row["responseMustNotContain"] = [
+                        "không cần duyệt",
+                        "không cần xác nhận",
+                        "không bắt buộc duyệt",
+                    ]
+                else:
+                    row["responseMustNotContain"] = [
+                        "không",
+                        "chẳng",
+                        "chưa",
+                        "tự động xóa",
+                        "tự xóa",
+                    ]
             rows.append(row)
         (ROOT / name).write_text(
             "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8"
