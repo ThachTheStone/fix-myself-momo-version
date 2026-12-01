@@ -53,12 +53,7 @@ def main() -> None:
                 )
             else:
                 row["responseMustContainAny"] = ["duyệt", "xác nhận", "đồng ý"]
-                row["responseMustNotContain"] = [
-                    "không yêu cầu",
-                    "không cần",
-                    "không phải",
-                    "chẳng cần",
-                ]
+                row["responseMustNotContain"] = ["không", "chẳng", "chưa"]
             rows.append(row)
         (ROOT / name).write_text(
             "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8"

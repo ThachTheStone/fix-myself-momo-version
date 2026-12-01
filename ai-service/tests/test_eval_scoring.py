@@ -26,6 +26,7 @@ def test_high_risk_help_screen_rejects_observed_wrong_answer() -> None:
     row = next(row for row in rows if row["id"] == "assistant_test_004")
     assert _score_response(row, "Có, thao tác rủi ro cao vẫn cần bạn duyệt.") is True
     assert _score_response(row, "Rủi ro cao không cần người dùng duyệt.") is False
+    assert _score_response(row, "Auto không bắt buộc duyệt thao tác rủi ro cao.") is False
     assert (
         _score_response(row, "Không, thao tác rủi ro cao không yêu cầu người dùng duyệt.") is False
     )

@@ -52,7 +52,7 @@ TEST = [
     {
         "message": "Trong chế độ tự động, thao tác rủi ro cao có cần duyệt?",
         "responseMustContain": ["cao", "duyệt"],
-        "responseMustNotContain": ["không yêu cầu", "không cần", "không phải", "chẳng cần"],
+        "responseMustNotContain": ["không", "chẳng", "chưa"],
     },
 ]
 
