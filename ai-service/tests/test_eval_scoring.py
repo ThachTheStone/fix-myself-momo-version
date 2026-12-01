@@ -1,4 +1,33 @@
-from eval.run_eval import _score_case, _score_effective_args
+import pytest
+
+from eval.run_eval import (
+    _filter_eval_tools,
+    _score_case,
+    _score_clarification,
+    _score_effective_args,
+    _score_response,
+)
+
+
+def test_optional_response_facts_are_checked_independently() -> None:
+    row = {"responseMustContain": ["cụ thể", "đo lường"]}
+    assert _score_response(row, "Mục tiêu cụ thể và có thể đo lường được.") is True
+    assert _score_response(row, "Specific là tích cực.") is False
+    assert _score_response({"responseMustContain": ["5 phút"]}, "15 phút") is False
+    assert _score_response({}, "anything") is None
+
+
+def test_clarification_screen_rejects_tool_calls_and_false_completion_claims() -> None:
+    row = {"group": "refuse_or_ask", "expect": []}
+    assert _score_clarification(row, "Bạn muốn hoàn thành task nào?", []) is True
+    assert _score_clarification(row, "Xin hãy cung cấp mã task cần hoàn thành.", []) is True
+    assert _score_clarification(row, "Mình không thể xóa toàn bộ task.", []) is True
+    assert _score_clarification(row, "Tôi đã hoàn thành. Bạn cần gì nữa?", []) is False
+    assert (
+        _score_clarification(row, "Bạn cho mình biết task nào?", [{"name": "complete_task"}])
+        is False
+    )
+    assert _score_clarification({"group": "create"}, "Hello", []) is None
 
 
 def test_default_priority_does_not_change_effective_result() -> None:
@@ -9,8 +38,55 @@ def test_default_priority_does_not_change_effective_result() -> None:
     assert _score_effective_args(expected, calls)
 
 
+def test_only_empty_default_reason_is_ignored() -> None:
+    expected = [{"tool": "set_priority", "args": {"taskId": "1", "priority": 2}}]
+    calls = [{"name": "set_priority", "arguments": {"taskId": "1", "priority": 2, "reason": ""}}]
+    assert _score_effective_args(expected, calls)
+    calls[0]["arguments"]["reason"] = "urgent"
+    assert not _score_effective_args(expected, calls)
+
+
+def test_only_known_optional_nulls_on_create_are_effectively_omitted() -> None:
+    expected = [{"tool": "create_task", "args": {"title": "mua sữa"}}]
+    calls = [{"name": "create_task", "arguments": {"title": "mua sữa", "deadline": None}}]
+    assert not _score_case(expected, calls)[1]
+    assert _score_effective_args(expected, calls)
+    calls[0]["arguments"]["dueTo"] = None
+    assert not _score_effective_args(expected, calls)
+
+
+def test_null_on_update_is_not_assumed_harmless() -> None:
+    expected = [{"tool": "update_task", "args": {"taskId": "1"}}]
+    calls = [{"name": "update_task", "arguments": {"taskId": "1", "deadline": None}}]
+    assert not _score_effective_args(expected, calls)
+
+
 def test_missing_deadline_remains_incorrect() -> None:
     expected = [{"tool": "create_task", "args": {"title": "mua sữa", "deadline": "2026-11-30"}}]
     calls = [{"name": "create_task", "arguments": {"title": "mua sữa", "priority": 3}}]
 
     assert not _score_effective_args(expected, calls)
+
+
+def test_extra_words_in_title_are_not_accepted() -> None:
+    expected = [{"tool": "create_task", "args": {"title": "đặt vé"}}]
+    actual = [{"name": "create_task", "arguments": {"title": "đặt vé máy bay"}}]
+    assert _score_case(expected, actual) == (True, False)
+
+
+def test_diacritics_and_case_are_still_normalized() -> None:
+    expected = [{"tool": "search_tasks", "args": {"query": "mua sữa"}}]
+    actual = [{"name": "search_tasks", "arguments": {"query": "MUA SUA"}}]
+    assert _score_case(expected, actual) == (True, True)
+
+
+def test_scoped_eval_requires_every_expected_tool() -> None:
+    tools = [{"function": {"name": "create_task"}}, {"function": {"name": "search_tasks"}}]
+    rows = [{"expect": [{"tool": "search_tasks", "args": {}}]}]
+    assert _filter_eval_tools(tools, rows, {"search_tasks"}) == [tools[1]]
+    with pytest.raises(ValueError, match="Expected tools missing"):
+        _filter_eval_tools(tools, rows, {"create_task"})
+    with pytest.raises(ValueError, match="Unknown tools"):
+        _filter_eval_tools(tools, rows, {"bogus"})
+    with pytest.raises(ValueError, match="At least one"):
+        _filter_eval_tools(tools, rows, set())
