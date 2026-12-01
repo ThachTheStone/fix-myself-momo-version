@@ -6,6 +6,17 @@ export const LANGUAGE_KEY = 'fix-myself:language';
 export const LANGUAGES = { en: 'English', vi: 'Tiếng Việt' };
 
 const en = {
+  'assistant.nav': 'Assistant', 'assistant.title': 'Assistant', 'assistant.mode': 'Action mode',
+  'assistant.ask': 'Ask before every change', 'assistant.auto': 'Auto for low and medium risk',
+  'assistant.modeHelp': 'Delete, document trees and proactive changes always need approval.',
+  'assistant.localHelp': 'Browser preview only: sign in and connect the local AI service. Task changes need the separate backend; device actions are not connected yet.',
+  'assistant.message': 'Message', 'assistant.send': 'Send', 'assistant.approve': 'Approve',
+  'assistant.reject': 'Reject', 'assistant.waiting': 'Waiting for approval',
+  'assistant.approved': 'Approved', 'assistant.rejected': 'Rejected', 'assistant.expired': 'Expired',
+  'assistant.pendingText': 'The proposed changes are waiting for your approval.',
+  'assistant.failed': 'Could not reach the assistant. Check your sign-in and AI service.',
+  'assistant.clientActionUnsupported': 'This device action is not connected yet.',
+
   'app.homeLabel': 'Fix Myself home',
   'app.saveFailed': 'The app could not save the change.',
   'app.confirmAgain': 'Select again to confirm',
@@ -592,6 +603,17 @@ const en = {
 };
 
 const vi = {
+  'assistant.nav': 'Trợ lý', 'assistant.title': 'Trợ lý', 'assistant.mode': 'Chế độ thao tác',
+  'assistant.ask': 'Hỏi trước mọi thay đổi', 'assistant.auto': 'Tự động với rủi ro thấp và trung bình',
+  'assistant.modeHelp': 'Xóa, cây tài liệu và thay đổi chủ động luôn cần duyệt.',
+  'assistant.localHelp': 'Chỉ dùng trong bản xem trước trên trình duyệt: đăng nhập và kết nối AI service cục bộ. Thay đổi task cần backend riêng; thao tác trên thiết bị chưa kết nối.',
+  'assistant.message': 'Tin nhắn', 'assistant.send': 'Gửi', 'assistant.approve': 'Duyệt',
+  'assistant.reject': 'Bỏ', 'assistant.waiting': 'Đang chờ duyệt',
+  'assistant.approved': 'Đã duyệt', 'assistant.rejected': 'Đã bỏ', 'assistant.expired': 'Đã hết hạn',
+  'assistant.pendingText': 'Các thay đổi được đề xuất đang chờ bạn duyệt.',
+  'assistant.failed': 'Không kết nối được trợ lý. Hãy kiểm tra đăng nhập và AI service.',
+  'assistant.clientActionUnsupported': 'Thao tác trên thiết bị này chưa được kết nối.',
+
   'app.homeLabel': 'Trang chủ Fix Myself',
   'app.saveFailed': 'Ứng dụng không lưu được thay đổi.',
   'app.confirmAgain': 'Chọn lần nữa để xác nhận',
