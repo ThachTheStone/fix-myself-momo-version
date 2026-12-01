@@ -146,6 +146,8 @@ Lượt tiếp nối phân biệt câu hỏi thuận/ngược được dừng sa
 
 Một phép chẩn đoán với các câu trong tập huấn luyện cho thấy model xuất Q4 vẫn trả lời sai ở một câu đã được chọn huấn luyện ba lần; đây không phải đánh giá độc lập. Thử nạp trực tiếp adapter NF4 khi GPU còn bị model khác chiếm gặp lỗi `access violation`. Sau khi giải phóng GPU, adapter đã nạp và sinh phản hồi, nhưng gặp lỗi mã hóa khi in kết quả và ổ C xuống dưới 1 GB trong lúc nạp; phép thử dừng, chưa có nội dung để so sánh. Chưa phân biệt được ảnh hưởng của huấn luyện và lượng tử hóa.
 
+Để thử riêng độ chính xác khi xuất, cùng adapter được gộp với model nền rồi lượng tử hóa Q8_0 thay cho Q4_K_M. Trên một câu huấn luyện đã chọn ba lần, cả Q4 và Q8 đều trả lời sai rằng xóa trong Auto không cần hỏi; Q8 chạy chia CPU/GPU (Ollama báo 40%/60%), lần nạp và trả lời mất 10,109 giây. Một câu không chứng minh mọi tác động của lượng tử hóa và Q8 cũng không tương đương NF4, nhưng phép thử không ủng hộ việc chỉ tăng độ chính xác là đủ. Bản Q8 không được bật.
+
 Agent có thêm câu trả lời chính sách cố định cho một số câu hỏi ngắn, giới hạn từ vựng về Auto và xác nhận xóa/rủi ro cao; kiểm thử gồm câu hỏi và các câu có kèm yêu cầu thao tác để tránh nuốt lệnh. Cách này không sửa chất lượng model thô, không bao phủ mọi cách hỏi và vẫn cần kiểm thử với người dùng thực.
 
 Cả 9 câu thuận/ngược trong `risk-polarity-new-test.jsonl` cũng được kiểm tra qua API chat với xác thực giả: agent trả đúng giải thích quyền duyệt mà không gọi model hay backend. Các câu này đã được dùng để thiết kế bộ nhận diện nên không phải đánh giá độc lập; kiểm thử không chứng minh các cách hỏi khác hay tích hợp Supabase thật.
