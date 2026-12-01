@@ -129,12 +129,20 @@ def _score_effective_args(expected_list: list[dict[str, Any]], calls: list[dict[
 def _score_response(row: dict[str, Any], text: str) -> bool | None:
     """Optional literal content checks; these are not a semantic quality metric."""
     required = row.get("responseMustContain")
-    if required is None:
+    alternatives = row.get("responseMustContainAny")
+    forbidden = row.get("responseMustNotContain")
+    if required is None and alternatives is None and forbidden is None:
         return None
     normalized = _norm_text(text)
-    return bool(text.strip()) and all(
-        re.search(r"(?<!\w)" + re.escape(_norm_text(item)) + r"(?!\w)", normalized)
-        for item in required
+
+    def contains(item: str) -> bool:
+        return bool(re.search(r"(?<!\w)" + re.escape(_norm_text(item)) + r"(?!\w)", normalized))
+
+    return (
+        bool(text.strip())
+        and all(contains(item) for item in (required or []))
+        and (alternatives is None or any(contains(item) for item in alternatives))
+        and not any(contains(item) for item in (forbidden or []))
     )
 
 

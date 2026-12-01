@@ -17,6 +17,13 @@ def test_optional_response_facts_are_checked_independently() -> None:
     assert _score_response({}, "anything") is None
 
 
+def test_response_screen_accepts_alternatives_and_rejects_completion_claims() -> None:
+    row = {"responseMustContainAny": ["nào", "chọn"], "responseMustNotContain": ["đã đổi"]}
+    assert _score_response(row, "Bạn muốn chọn công việc nào?") is True
+    assert _score_response(row, "Có hai kết quả.") is False
+    assert _score_response(row, "Đã đổi, bạn chọn công việc nào?") is False
+
+
 def test_clarification_screen_rejects_tool_calls_and_false_completion_claims() -> None:
     row = {"group": "refuse_or_ask", "expect": []}
     assert _score_clarification(row, "Bạn muốn hoàn thành task nào?", []) is True

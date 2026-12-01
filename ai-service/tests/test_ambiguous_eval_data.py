@@ -13,3 +13,4 @@ def test_ambiguous_search_cases_expect_no_followup_write():
         assert row["group"] == "multi_step" and len(row["expect"]) == 1
         assert row["expect"][0]["tool"] == "search_tasks"
         SearchTasksArgs.model_validate(row["expect"][0]["args"])
+        assert row["responseMustNotContain"]
