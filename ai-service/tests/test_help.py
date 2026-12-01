@@ -1,3 +1,7 @@
+import asyncio
+import json
+from pathlib import Path
+
 import httpx
 import pytest
 
@@ -105,6 +109,37 @@ async def test_help_works_without_backend_or_model(message, expected):
     assert response.status_code == 200
     assert [event for event, _ in events] == ["text", "done"]
     assert expected in events[0][1]["delta"]
+    assert not model.calls
+
+
+def _load_approval_cases():
+    cases_path = Path(__file__).resolve().parents[1] / "training/risk-polarity-new-test.jsonl"
+    return [json.loads(line) for line in cases_path.read_text(encoding="utf-8").splitlines()]
+
+
+async def test_known_approval_questions_answer_via_api_without_backend():
+    cases = await asyncio.to_thread(_load_approval_cases)
+    model = FakeLLM()
+    app = create_app(settings=Settings(supabase_db_url=""), llm_client=model)
+    async with app.router.lifespan_context(app):
+
+        async def verify(_: str) -> str:
+            return "user-1"
+
+        app.state.identity_verifier = verify
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            for case in cases:
+                response = await client.post(
+                    "/ai/chat",
+                    json={"message": case["message"]},
+                    headers={"Authorization": "Bearer token"},
+                )
+                events = _parse_sse_frames(response.text)
+                assert response.status_code == 200
+                assert [event for event, _ in events] == ["text", "done"]
+                assert "vẫn cần bạn duyệt trước" in events[0][1]["delta"], case["id"]
     assert not model.calls
 
 

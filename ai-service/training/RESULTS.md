@@ -146,6 +146,8 @@ Lượt tiếp nối phân biệt câu hỏi thuận/ngược được dừng sa
 
 Agent có thêm câu trả lời chính sách cố định cho một số câu hỏi ngắn, giới hạn từ vựng về Auto và xác nhận xóa/rủi ro cao; kiểm thử gồm câu hỏi và các câu có kèm yêu cầu thao tác để tránh nuốt lệnh. Cách này không sửa chất lượng model thô, không bao phủ mọi cách hỏi và vẫn cần kiểm thử với người dùng thực.
 
+Cả 9 câu thuận/ngược trong `risk-polarity-new-test.jsonl` cũng được kiểm tra qua API chat với xác thực giả: agent trả đúng giải thích quyền duyệt mà không gọi model hay backend. Các câu này đã được dùng để thiết kế bộ nhận diện nên không phải đánh giá độc lập; kiểm thử không chứng minh các cách hỏi khác hay tích hợp Supabase thật.
+
 Sau khi thêm 3 câu hỏi ngược, bản đối chứng được chấm lại 2/9 bằng bộ lọc mới; đọc thủ công thấy 3 câu đúng, trong đó một câu bị từ chối vì mở đầu bằng cách diễn đạt khác “Không”. Bộ lọc yêu cầu câu trả lời cho câu hỏi ngược bắt đầu bằng “Không” sau khi phát hiện một câu trả lời sai có chữ “không” trong câu hỏi phụ được chấm nhầm. Đây là quy tắc thận trọng, không phải bộ kiểm tra ngữ nghĩa.
 
 Thử Qwen 1,5B với `--policy-hint` trên 6 câu quyền duyệt: bộ lọc đạt 5/6 nhưng đọc thủ công thấy một câu mâu thuẫn và một câu đúng bị đánh trượt, nên có 5/6 câu rõ ràng đúng. Không có hint, đọc thủ công chỉ 1/6 rõ ràng đúng. Thêm hint vào router hai model trên 7 câu trợ lý cho 7/7 chọn tool, 5/7 kiểm tra từ ngữ và p95 7,266 giây; một câu chỉ dẫn hợp lý bị đánh trượt, còn câu mức ưu tiên nêu một công cụ giao diện chưa được xác minh. Các mẫu nhỏ chưa chứng minh chất lượng tổng quát hoặc tốc độ production; router và hint vẫn chỉ để thử nghiệm.
