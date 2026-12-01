@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 
 from eval.run_eval import (
@@ -15,6 +18,16 @@ def test_optional_response_facts_are_checked_independently() -> None:
     assert _score_response(row, "Specific là tích cực.") is False
     assert _score_response({"responseMustContain": ["5 phút"]}, "15 phút") is False
     assert _score_response({}, "anything") is None
+
+
+def test_high_risk_help_screen_rejects_observed_wrong_answer() -> None:
+    path = Path(__file__).resolve().parents[1] / "training/assistant-help-new-test.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    row = next(row for row in rows if row["id"] == "assistant_test_004")
+    assert _score_response(row, "Có, thao tác rủi ro cao vẫn cần bạn duyệt.") is True
+    assert (
+        _score_response(row, "Không, thao tác rủi ro cao không yêu cầu người dùng duyệt.") is False
+    )
 
 
 def test_response_screen_accepts_alternatives_and_rejects_completion_claims() -> None:
