@@ -53,6 +53,16 @@ def test_only_empty_default_reason_is_ignored() -> None:
     assert not _score_effective_args(expected, calls)
 
 
+def test_reschedule_empty_reason_matches_schema_default() -> None:
+    items = [{"taskId": "1", "deadline": "2033-01-11T11:00:00+07:00"}]
+    expected = [{"tool": "reschedule_tasks", "args": {"items": items}}]
+    calls = [{"name": "reschedule_tasks", "arguments": {"items": items, "reason": ""}}]
+    assert not _score_case(expected, calls)[1]
+    assert _score_effective_args(expected, calls)
+    calls[0]["arguments"]["reason"] = "đổi lịch"
+    assert not _score_effective_args(expected, calls)
+
+
 def test_only_known_optional_nulls_on_create_are_effectively_omitted() -> None:
     expected = [{"tool": "create_task", "args": {"title": "mua sữa"}}]
     calls = [{"name": "create_task", "arguments": {"title": "mua sữa", "deadline": None}}]

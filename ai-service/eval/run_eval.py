@@ -108,6 +108,7 @@ def _score_effective_args(expected_list: list[dict[str, Any]], calls: list[dict[
         "list_tasks": {"limit": 50},
         "set_priority": {"reason": ""},
         "reprioritize_tasks": {"reason": ""},
+        "reschedule_tasks": {"reason": ""},
     }
     for index, call in enumerate(calls):
         args = call.get("arguments")
