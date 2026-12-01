@@ -78,6 +78,8 @@ Sau khi thêm tool phiên tập trung, một số mẫu đầy đủ schema dài
 
 Lượt thử tiếp nối dùng `training/runs/focus-upsampling-1000.jsonl` và `clarification-upsampling-400.jsonl`, lần lượt là nội dung `train-focus.jsonl` lặp 1.000 lần và `train-clarification.jsonl` lặp 400 lần. Đây chỉ là tăng xác suất lấy mẫu, không phải thêm câu độc lập; các tệp tạm không commit và hash được lưu trong metadata lượt chạy.
 
+Lượt tiếp theo thử `focus-upsampling-1200.jsonl`, `reschedule-upsampling-5000.jsonl`, `clarification-upsampling-500.jsonl` và `multistep-followups-aligned-500.jsonl`: lần lượt lặp 1.200, 5.000, 500 và 500 lần các dòng gốc tương ứng; tập cuối chỉ gồm 96 dòng tiếp nối có `messages`. Các tệp nằm trong `training/runs/` và không phải dữ liệu độc lập mới.
+
 Tùy chọn `--recover-tool-calls` của `eval/run_eval.py` thử khôi phục một lời gọi tool bị thiếu đúng dấu `}` cuối từ token bytes do endpoint trả về. Runtime chỉ bật bằng `SMALL_RECOVER_TOOL_CALLS=true` và mặc định tắt; endpoint phải hỗ trợ logprobs. Việc khôi phục không bỏ qua kiểm tra schema hay chính sách Ask/Auto. Chỉ cân nhắc bật sau khi đánh giá model và endpoint cụ thể; kết quả thử V9 cùng các giới hạn nằm trong `RESULTS.md`.
 
 ## Xuất bản thử cho Ollama
