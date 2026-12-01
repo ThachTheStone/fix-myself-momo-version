@@ -68,6 +68,8 @@ Có thể lặp `--additional-data` để chọn nhiều tập bổ sung; không
 
 Tập trung gian `training/runs/multistep-followups-300.jsonl` được tạo bằng cách chọn 96 dòng có `messages` trong `train-multistep-diverse.jsonl`, rồi lặp 300 lần theo thứ tự gốc. Đây là tăng tần suất mẫu sau kết quả tool, không phải thêm câu độc lập; file tạm không nằm trong Git và SHA-256 được ghi trong metadata huấn luyện.
 
+Với các mẫu có lịch sử tool, suffix quá ngắn có thể để câu yêu cầu gốc ngoài phần tính gradient. `python -m training.check_multitool_encoding` kiểm tra 96 mẫu này nằm trong suffix 256 token; dùng cùng `--train-suffix-tokens 256` khi thử nghiệm và kiểm thử kết quả, vì độ dài ngữ cảnh không tự bảo đảm chất lượng.
+
 Tùy chọn `--recover-tool-calls` của `eval/run_eval.py` thử khôi phục một lời gọi tool bị thiếu đúng dấu `}` cuối từ token bytes do endpoint trả về. Runtime chỉ bật bằng `SMALL_RECOVER_TOOL_CALLS=true` và mặc định tắt; endpoint phải hỗ trợ logprobs. Việc khôi phục không bỏ qua kiểm tra schema hay chính sách Ask/Auto. Chỉ cân nhắc bật sau khi đánh giá model và endpoint cụ thể; kết quả thử V9 cùng các giới hạn nằm trong `RESULTS.md`.
 
 ## Xuất bản thử cho Ollama
