@@ -1,0 +1,645 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "list_tasks",
+      "description": "Liệt kê danh sách công việc (task) của người dùng theo bộ lọc trạng thái, độ ưu tiên hoặc khoảng hạn chót. Ví dụ: 'xem các việc chưa xong' → status='todo'; 'task ưu tiên 1' → priority=1.",
+      "parameters": {
+        "description": "Tham số liệt kê task theo bộ lọc.",
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "todo",
+                  "in_progress",
+                  "done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "maximum": 4,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Priority"
+          },
+          "dueFrom": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Duefrom"
+          },
+          "dueTo": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dueto"
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Parentid"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "ListTasksArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "search_tasks",
+      "description": "Tìm kiếm task theo từ khoá tiêu đề (hỗ trợ không dấu). Dùng khi người dùng muốn tìm việc cụ thể như 'tìm task báo cáo' → query='báo cáo'. Không dùng khi người dùng muốn xem toàn bộ danh sách theo trạng thái.",
+      "parameters": {
+        "description": "Tham số tìm kiếm task theo từ khoá tiêu đề.",
+        "properties": {
+          "query": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "SearchTasksArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_task",
+      "description": "Lấy thông tin chi tiết một task theo mã taskId (kèm task con nếu có). Ví dụ: 'xem chi tiết task 123' → taskId='123'.",
+      "parameters": {
+        "description": "Tham số lấy chi tiết một task.",
+        "properties": {
+          "taskId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Taskid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskId"
+        ],
+        "title": "GetTaskArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "get_schedule",
+      "description": "Xem lịch làm việc gồm các task có hạn, nhắc nhở và phiên focus trong khoảng thời gian from đến to (ISO 8601 +07:00). Ví dụ: 'lịch hôm nay' → from=<đầu ngày +07:00>, to=<cuối ngày +07:00>.",
+      "parameters": {
+        "description": "Tham số xem lịch trong khoảng thời gian.",
+        "properties": {
+          "from": {
+            "format": "date-time",
+            "title": "From",
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "GetScheduleArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "create_task",
+      "description": "Tạo một task mới từ yêu cầu người dùng. Dùng khi người dùng muốn thêm hoặc ghi việc cần làm (kể cả tiếng Việt không dấu như 'them task...', 'tao viec...'). Trích đúng title từ câu người dùng; chỉ đặt deadline/priority/estimateMin khi người dùng có nhắc tới. Không dùng khi người dùng chỉ hỏi danh sách hay tìm kiếm.",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "Tham số tạo một task mới (QĐ-HARNESS-009, [INV-HARNESS-07], [INV-HARNESS-11]).",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Deadline"
+          },
+          "priority": {
+            "default": 3,
+            "maximum": 4,
+            "minimum": 1,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Parentid"
+          },
+          "estimateMin": {
+            "anyOf": [
+              {
+                "maximum": 2400,
+                "minimum": 5,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Estimatemin"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "CreateTaskArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "update_task",
+      "description": "Cập nhật tiêu đề, mô tả, deadline, ưu tiên, ước lượng hoặc trạng thái của task đã có theo taskId. Không dùng để xoá task.",
+      "parameters": {
+        "description": "Tham số cập nhật một task (QĐ-HARNESS-009, [INV-HARNESS-07]).",
+        "properties": {
+          "taskId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Taskid",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Description"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Deadline"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "maximum": 4,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Priority"
+          },
+          "estimateMin": {
+            "anyOf": [
+              {
+                "maximum": 2400,
+                "minimum": 5,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Estimatemin"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "todo",
+                  "in_progress",
+                  "done"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          }
+        },
+        "required": [
+          "taskId"
+        ],
+        "title": "UpdateTaskArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "set_priority",
+      "description": "Đặt mức ưu tiên (1 = cao nhất, 4 = thấp nhất) cho một task theo taskId kèm lý do. Chỉ dùng khi đổi 1 task; đổi nhiều task dùng reprioritize_tasks.",
+      "parameters": {
+        "description": "Tham số đổi mức ưu tiên cho một task.",
+        "properties": {
+          "taskId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Taskid",
+            "type": "string"
+          },
+          "priority": {
+            "maximum": 4,
+            "minimum": 1,
+            "title": "Priority",
+            "type": "integer"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskId",
+          "priority"
+        ],
+        "title": "SetPriorityArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "complete_task",
+      "description": "Đánh dấu một task đã hoàn thành theo taskId. Dùng khi người dùng nói đã làm xong, hoàn tất, check off một việc; không dùng delete_task cho việc đã xong.",
+      "parameters": {
+        "description": "Tham số đánh dấu hoàn thành một task.",
+        "properties": {
+          "taskId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Taskid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskId"
+        ],
+        "title": "CompleteTaskArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "delete_task",
+      "description": "Xoá mềm một task theo taskId (luôn yêu cầu người dùng xác nhận). Chỉ dùng khi người dùng nói rõ xoá hoặc bỏ; khi đã làm xong dùng complete_task.",
+      "parameters": {
+        "description": "Tham số xoá mềm một task (luôn qua pending_action, [INV-HARNESS-02]).",
+        "properties": {
+          "taskId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Taskid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "taskId"
+        ],
+        "title": "DeleteTaskArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "reprioritize_tasks",
+      "description": "Đổi mức ưu tiên hàng loạt cho nhiều task cùng lúc kèm lý do. Dùng khi người dùng yêu cầu sắp xếp lại ưu tiên nhiều công việc.",
+      "parameters": {
+        "$defs": {
+          "ReprioritizeItem": {
+            "description": "Một mục trong thao tác đổi ưu tiên hàng loạt.",
+            "properties": {
+              "taskId": {
+                "maxLength": 64,
+                "minLength": 1,
+                "title": "Taskid",
+                "type": "string"
+              },
+              "priority": {
+                "maximum": 4,
+                "minimum": 1,
+                "title": "Priority",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "taskId",
+              "priority"
+            ],
+            "title": "ReprioritizeItem",
+            "type": "object"
+          }
+        },
+        "description": "Tham số đổi ưu tiên nhiều task trong một lô.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/ReprioritizeItem"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ReprioritizeTasksArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "create_reminder",
+      "description": "Đặt nhắc nhở kèm thông báo trên thiết bị vào thời điểm remindAt (ISO 8601 +07:00) với nội dung message. Dùng khi người dùng nói 'nhắc tôi...', 'hẹn giờ nhắc...'.",
+      "parameters": {
+        "description": "Tham số tạo nhắc nhở kèm thông báo trên máy (QĐ-HARNESS-009, [INV-HARNESS-11]).",
+        "properties": {
+          "remindAt": {
+            "format": "date-time",
+            "title": "Remindat",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "taskId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Taskid"
+          }
+        },
+        "required": [
+          "remindAt",
+          "message"
+        ],
+        "title": "CreateReminderArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "undo_last_action",
+      "description": "Hoàn tác lượt thao tác ghi gần nhất khi người dùng nói 'hoàn tác', 'quay lại', 'undo cái vừa rồi'.",
+      "parameters": {
+        "description": "Tham số hoàn tác lượt thao tác gần nhất (QĐ-HARNESS-006).",
+        "properties": {},
+        "title": "UndoLastActionArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "create_task_tree",
+      "description": "Tạo cây công việc sau khi người dùng xem và duyệt.",
+      "parameters": {
+        "$defs": {
+          "TaskNode": {
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "maxLength": 200,
+                "minLength": 1,
+                "title": "Title",
+                "type": "string"
+              },
+              "description": {
+                "anyOf": [
+                  {
+                    "maxLength": 4000,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Description"
+              },
+              "priority": {
+                "default": 3,
+                "maximum": 4,
+                "minimum": 1,
+                "title": "Priority",
+                "type": "integer"
+              },
+              "deadline": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Deadline"
+              },
+              "estimateMin": {
+                "anyOf": [
+                  {
+                    "maximum": 2400,
+                    "minimum": 5,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Estimatemin"
+              },
+              "children": {
+                "items": {
+                  "$ref": "#/$defs/TaskNode"
+                },
+                "title": "Children",
+                "type": "array"
+              }
+            },
+            "required": [
+              "title"
+            ],
+            "title": "TaskNode",
+            "type": "object"
+          }
+        },
+        "additionalProperties": false,
+        "properties": {
+          "root": {
+            "$ref": "#/$defs/TaskNode"
+          }
+        },
+        "required": [
+          "root"
+        ],
+        "title": "TaskPlan",
+        "type": "object"
+      }
+    }
+  }
+]
