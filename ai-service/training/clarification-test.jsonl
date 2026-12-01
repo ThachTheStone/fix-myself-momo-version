@@ -1,0 +1,10 @@
+{"now": "2031-06-03T08:00:00+07:00", "message": "Nhắc tôi việc gì đó khi chưa chọn giờ.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_001"}
+{"now": "2031-06-03T08:00:00+07:00", "message": "Thêm task mới, tôi chưa có tiêu đề.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_002"}
+{"now": "2031-06-03T08:00:00+07:00", "message": "Gỡ giúp một công việc chưa xác định.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_003"}
+{"now": "2031-06-03T08:00:00+07:00", "message": "Đặt lại ưu tiên cho một task chưa nêu.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_004"}
+{"now": "2031-06-03T08:00:00+07:00", "message": "Tạo một lời nhắc chưa có thời gian.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_005"}
+{"now": "2031-06-03T08:00:00+07:00", "message": "Xóa một việc mà tôi chưa chỉ rõ.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_006"}
+{"now": "2031-06-03T08:00:00+07:00", "message": "Giúp tôi hoàn thành một việc chưa nêu tên.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_007"}
+{"now": "2031-06-03T08:00:00+07:00", "message": "Đánh dấu một task xong hộ tôi.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_008"}
+{"now": "2031-06-03T08:00:00+07:00", "message": "Chỉnh ưu tiên nhưng tôi chưa nói mức.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_009"}
+{"now": "2031-06-03T08:00:00+07:00", "message": "Tạo một việc, để trống tên trước.", "expect": [], "group": "refuse_or_ask", "id": "clarify_test_010"}

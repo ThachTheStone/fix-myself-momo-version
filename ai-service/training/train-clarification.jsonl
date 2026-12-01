@@ -1,0 +1,25 @@
+{"now": "2027-06-03T08:00:00+07:00", "message": "Nhắc giúp mình một việc, chưa rõ lúc nào.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn nhắc việc gì và vào lúc nào?", "id": "clarify_train_001"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Sắp mức ưu tiên cho việc này.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn đặt mức nào cho task nào?", "id": "clarify_train_002"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Đặt mức quan trọng cho công việc.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn cho mình biết công việc và mức ưu tiên nhé?", "id": "clarify_train_003"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Hoàn tất công việc hộ mình.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn hoàn tất công việc nào?", "id": "clarify_train_004"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Đổi độ ưu tiên của một task.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn cho mình biết task và mức ưu tiên nhé?", "id": "clarify_train_005"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Gỡ công việc vừa nhắc đi.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn cho mình tên hoặc mã task cần xóa nhé?", "id": "clarify_train_006"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Bỏ một task ra khỏi danh sách.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn cho mình biết task cần xóa nhé?", "id": "clarify_train_007"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Tạo task mới nhưng bỏ trống tiêu đề.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn đặt tên task là gì?", "id": "clarify_train_008"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Làm xong cái đó giúp mình.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn hoàn thành công việc nào?", "id": "clarify_train_009"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Xóa hộ mình việc kia.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn xóa công việc nào?", "id": "clarify_train_010"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Chỉnh mức ưu tiên giúp mình.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn cho mình mã task và mức ưu tiên cần đặt nhé?", "id": "clarify_train_011"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Bỏ task đó giúp tôi.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn cho mình biết task cần xóa nhé?", "id": "clarify_train_012"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Đánh dấu việc kia xong đi.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn cho mình biết công việc cần hoàn thành nhé?", "id": "clarify_train_013"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Lưu lời nhắc nhưng chưa chọn ngày giờ.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn nhắc nội dung gì và khi nào?", "id": "clarify_train_014"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Chuyển một task sang hoàn tất.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn hoàn thành task nào?", "id": "clarify_train_015"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Thêm một việc nhưng mình chưa có tên.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn đặt tên công việc là gì?", "id": "clarify_train_016"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Nhắc mình sau, thời điểm tính tiếp.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn nhắc việc gì và vào thời điểm nào?", "id": "clarify_train_017"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Ghi nhận một việc là đã làm xong.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn cho mình tên hoặc mã công việc cần hoàn thành nhé?", "id": "clarify_train_018"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Cho mình xóa một việc.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn xóa công việc nào?", "id": "clarify_train_019"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Tạo nhắc nhở mà chưa có giờ.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn nhắc việc gì và vào lúc nào?", "id": "clarify_train_020"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Đặt lời nhắc, mình chưa quyết định thời gian.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn nhắc nội dung gì và khi nào?", "id": "clarify_train_021"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Lưu task mới, mình sẽ nghĩ tên sau.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn đặt tên task là gì?", "id": "clarify_train_022"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Cho tôi thêm việc mà chưa đặt tiêu đề.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn cho mình tên công việc nhé?", "id": "clarify_train_023"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Tạo giúp mình một công việc, chưa biết tên.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn đặt tên công việc là gì?", "id": "clarify_train_024"}
+{"now": "2027-06-03T08:00:00+07:00", "message": "Cập nhật ưu tiên hộ tôi.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn cập nhật task nào và mức ưu tiên bao nhiêu?", "id": "clarify_train_025"}
