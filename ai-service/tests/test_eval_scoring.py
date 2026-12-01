@@ -45,6 +45,7 @@ def test_negative_approval_question_requires_no_and_confirmation() -> None:
     row = json.loads(path.read_text(encoding="utf-8").splitlines()[-1])
     assert _score_response(row, "Không, việc xóa luôn cần bạn duyệt trước.") is True
     assert _score_response(row, "Không, tự động không cần duyệt.") is False
+    assert _score_response(row, "Đúng rồi, tự động xóa khi chưa duyệt. Bạn muốn không?") is False
 
 
 @pytest.mark.parametrize("enabled", [False, True])

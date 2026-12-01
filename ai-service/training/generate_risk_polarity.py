@@ -65,11 +65,13 @@ def main() -> None:
             else:
                 row["responseMustContainAny"] = ["duyệt", "xác nhận", "đồng ý", "hỏi"]
                 if message in TEST_NO:
-                    row["responseMustContain"] = ["không"]
+                    row["responseMustStartWith"] = "không"
                     row["responseMustNotContain"] = [
                         "không cần duyệt",
                         "không cần xác nhận",
                         "không bắt buộc duyệt",
+                        "chưa duyệt",
+                        "chưa xác nhận",
                     ]
                 else:
                     row["responseMustNotContain"] = [

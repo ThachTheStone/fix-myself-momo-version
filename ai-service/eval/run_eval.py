@@ -133,7 +133,8 @@ def _score_response(row: dict[str, Any], text: str) -> bool | None:
     required = row.get("responseMustContain")
     alternatives = row.get("responseMustContainAny")
     forbidden = row.get("responseMustNotContain")
-    if required is None and alternatives is None and forbidden is None:
+    starts_with = row.get("responseMustStartWith")
+    if required is None and alternatives is None and forbidden is None and starts_with is None:
         return None
     normalized = _norm_text(text)
 
@@ -145,6 +146,10 @@ def _score_response(row: dict[str, Any], text: str) -> bool | None:
         and all(contains(item) for item in (required or []))
         and (alternatives is None or any(contains(item) for item in alternatives))
         and not any(contains(item) for item in (forbidden or []))
+        and (
+            starts_with is None
+            or bool(re.match(re.escape(_norm_text(starts_with)) + r"\b", normalized))
+        )
     )
 
 

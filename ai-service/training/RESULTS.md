@@ -142,4 +142,6 @@ Lượt tiếp nối 30 bước với 14 mẫu quyền duyệt đạt 12/16 chu�
 
 Trên 6 câu hỏi mới yêu cầu trả lời có/không về quyền duyệt, bộ lọc sau khi sửa đạt 1/6; xem thủ công chỉ một câu rõ ràng đúng, các câu còn lại sai hoặc mâu thuẫn. Bộ lọc được sửa vì một câu vừa nói tự động xóa vừa nói cần xác nhận đã bị chấm nhầm là đúng. Bộ lọc vẫn có thể từ chối câu đúng và bỏ sót cách diễn đạt sai khác; cần xem nội dung thực tế.
 
+Sau khi thêm 3 câu hỏi ngược, bản đối chứng được chấm lại 2/9 bằng bộ lọc mới; đọc thủ công thấy 3 câu đúng, trong đó một câu bị từ chối vì mở đầu bằng cách diễn đạt khác “Không”. Bộ lọc yêu cầu câu trả lời cho câu hỏi ngược bắt đầu bằng “Không” sau khi phát hiện một câu trả lời sai có chữ “không” trong câu hỏi phụ được chấm nhầm. Đây là quy tắc thận trọng, không phải bộ kiểm tra ngữ nghĩa.
+
 Thử Qwen 1,5B với `--policy-hint` trên 6 câu quyền duyệt: bộ lọc đạt 5/6 nhưng đọc thủ công thấy một câu mâu thuẫn và một câu đúng bị đánh trượt, nên có 5/6 câu rõ ràng đúng. Không có hint, đọc thủ công chỉ 1/6 rõ ràng đúng. Thêm hint vào router hai model trên 7 câu trợ lý cho 7/7 chọn tool, 5/7 kiểm tra từ ngữ và p95 7,266 giây; một câu chỉ dẫn hợp lý bị đánh trượt, còn câu mức ưu tiên nêu một công cụ giao diện chưa được xác minh. Các mẫu nhỏ chưa chứng minh chất lượng tổng quát hoặc tốc độ production; router và hint vẫn chỉ để thử nghiệm.
