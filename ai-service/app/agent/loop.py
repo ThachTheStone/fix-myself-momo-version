@@ -265,15 +265,6 @@ async def handle_turn(
         if source == "chat"
         else None
     )
-    if greeting:
-        await _persist_turn_and_summary(
-            store, user_id, conversation_id, turn_id,
-            [{"role": "user", "content": message}, {"role": "assistant", "content": greeting}],
-        )
-        yield SSEEvent(event="text", data={"delta": greeting})
-        yield SSEEvent(event="done", data={"turnId": turn_id, "model": "small", "toolCalls": 0})
-        return
-
     allowed = True
     if count_quota and settings.daily_message_limit > 0:
         allowed, _ = await store.check_and_increment_quota(
@@ -291,6 +282,15 @@ async def handle_turn(
             event="done",
             data={"turnId": turn_id, "model": turn_model, "toolCalls": 0},
         )
+        return
+
+    if greeting:
+        await _persist_turn_and_summary(
+            store, user_id, conversation_id, turn_id,
+            [{"role": "user", "content": message}, {"role": "assistant", "content": greeting}],
+        )
+        yield SSEEvent(event="text", data={"delta": greeting})
+        yield SSEEvent(event="done", data={"turnId": turn_id, "model": "small", "toolCalls": 0})
         return
 
     try:

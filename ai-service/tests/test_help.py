@@ -52,3 +52,27 @@ async def test_mode_help_works_without_backend_or_model():
     assert [event for event, _ in events] == ["text", "done"]
     assert "rủi ro cao" in events[0][1]["delta"]
     assert not model.calls
+
+
+async def test_quick_answers_respect_the_daily_message_limit():
+    model = FakeLLM()
+    app = create_app(settings=Settings(supabase_db_url="", daily_message_limit=1), llm_client=model)
+    async with app.router.lifespan_context(app):
+
+        async def verify(_: str) -> str:
+            return "user-1"
+
+        app.state.identity_verifier = verify
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            headers = {"Authorization": "Bearer token"}
+            first = await client.post("/ai/chat", json={"message": "hello"}, headers=headers)
+            second = await client.post(
+                "/ai/chat",
+                json={"message": "Chế độ Hỏi trước khác Tự động thế nào?"},
+                headers=headers,
+            )
+    assert _parse_sse_frames(first.text)[0][0] == "text"
+    assert _parse_sse_frames(second.text)[0][1]["code"] == "QUOTA_EXCEEDED"
+    assert not model.calls
