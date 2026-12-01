@@ -323,6 +323,9 @@ test('Chromium blocks existing and new tabs, retains the cached session, and rel
   await attempt.reload();
   await attempt.getByText('Write the outline').waitFor();
   await popup.getByRole('button', { name: 'Check connection' }).click();
+  // The status may already say "Focus is active" from the previous sync.
+  // Wait for this refresh to finish before inspecting its report.
+  await popup.waitForFunction(() => !document.querySelector('#refresh').disabled);
   await popup.getByText('Focus is active.').waitFor();
   const latest = reports.at(-1);
   assert.equal(Object.values(latest.attempts).reduce((sum, day) => sum + (day['blocked.test'] ?? 0), 0), 1);
@@ -341,6 +344,51 @@ test('Chromium blocks existing and new tabs, retains the cached session, and rel
   await existing.getByRole('link', { name: 'Open site' }).waitFor({ timeout: 15_000 });
   await next.goto(website);
   await next.getByText('Test site').waitFor();
+});
+
+test('an always-on block remains after an offline focus session expires', { timeout: 45_000, skip: workerRun }, async (t) => {
+  const token = 'b'.repeat(64);
+  let focus = null;
+  const plan = {
+    ...bridge.EMPTY_PLAN,
+    rules: [{
+      id: 'always-block', name: 'Always blocked', enabled: true,
+      domains: ['blocked.test'], schedule: { type: 'always' }, strength: 'block',
+      countdownSeconds: 5, passMinutes: 1
+    }]
+  };
+  const server = bridge.createFocusBridge(token, () => ({ focus, plan }), () => {});
+  server.listen(bridge.PORT, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const site = createServer((_request, response) => response.end('Test site'));
+  site.listen(0, '127.0.0.1');
+  await once(site, 'listening');
+  t.after(() => site.close());
+  const website = `http://blocked.test:${site.address().port}`;
+  const extensionPath = resolve('extension');
+  const context = await launch(t, [
+    `--disable-extensions-except=${extensionPath}`,
+    `--load-extension=${extensionPath}`,
+    '--host-resolver-rules=MAP blocked.test 127.0.0.1',
+    '--no-proxy-server'
+  ]);
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+  const popup = await context.newPage();
+  const workerUrl = new URL(worker.url());
+  await popup.goto(workerUrl.protocol + '//' + workerUrl.host + '/popup.html');
+  await popup.getByLabel('Desktop pairing code').fill(token);
+  await popup.getByRole('button', { name: 'Pair Chrome' }).click();
+  await popup.getByText('Paired. No active focus session.', { exact: false }).waitFor();
+  focus = { endAt: Date.now() + 12_000, nextAction: 'Write the outline', domains: ['blocked.test'] };
+  await popup.getByRole('button', { name: 'Check connection' }).click();
+  await popup.getByText('Focus is active.', { exact: false }).waitFor();
+  const page = await context.newPage();
+  await page.goto(website);
+  await page.getByText('Focus in progress').waitFor();
+  await new Promise((resolveClose) => server.close(resolveClose));
+  await page.getByText('This site is blocked').waitFor({ timeout: 20_000 });
+  assert.equal(await page.getByRole('link', { name: 'Open site' }).isVisible(), false);
 });
 
 test('Windows app presets shape the next focus session from Settings and Today (APP-01, APP-02)', { timeout: 40_000 }, async (t) => {

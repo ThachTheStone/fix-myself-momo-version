@@ -30,24 +30,24 @@ function pauseLeft() {
 }
 
 async function showAvailable() {
-  element('heading').textContent = 'Site available';
-  element('rule').hidden = true;
-  element('domain').textContent = '';
-  element('time').textContent = '';
-  element('mission').hidden = true;
-  element('next').hidden = true;
-  element('pause').hidden = true;
-  element('open-today').hidden = true;
-  element('feedback').textContent = '';
   if (!validHost || asking || !element('continue').hidden) return;
   asking = true;
   try {
     await send({ type: 'sync' });
-    await load();
+    if (!(await load())) throw new Error('Could not check current rules');
     if (view?.mode) {
       render();
       return;
     }
+    element('heading').textContent = 'Site available';
+    element('rule').hidden = true;
+    element('domain').textContent = '';
+    element('time').textContent = '';
+    element('mission').hidden = true;
+    element('next').hidden = true;
+    element('pause').hidden = true;
+    element('open-today').hidden = true;
+    element('feedback').textContent = '';
     element('continue').href = 'https://' + host;
     element('continue').hidden = false;
   } catch {
@@ -73,6 +73,18 @@ function render() {
   element('next').hidden = !view.nextAction;
   element('task').textContent = view.nextAction;
   if (mode === 'focus') {
+    // Browser alarms can be delayed, especially for short sessions. Recheck
+    // at expiry so the cached focus cannot keep this page blocked indefinitely.
+    if (view.until && view.until <= Date.now()) {
+      if (!asking) {
+        asking = true;
+        send({ type: 'sync' }).then(load).then((loaded) => {
+          asking = false;
+          if (loaded) render();
+        }).catch(() => { asking = false; });
+      }
+      return;
+    }
     element('heading').textContent = 'Focus in progress';
     element('domain').textContent = host + ' is blocked until your focus session ends.';
     element('time').textContent = countdown((view.until - Date.now()) / 1000);
@@ -101,11 +113,17 @@ function render() {
 }
 
 async function load() {
-  if (!validHost) return;
+  if (!validHost) return false;
   try {
-    view = await send({ type: 'intervention', host });
+    const result = await send({ type: 'intervention', host });
+    if (!result || result.host !== host || ![null, 'focus', 'block', 'pause'].includes(result.mode)) {
+      throw new Error('Invalid rule status');
+    }
+    view = result;
+    return true;
   } catch {
     view = { mode: null, host };
+    return false;
   }
 }
 
