@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ValidationError
 
 from app.agent.context import build_messages, summarize_older_turns
-from app.agent.help import mode_help, priority_help
+from app.agent.help import high_risk_help, mode_help, priority_help
 from app.agent.prompt import build_system_prompt
 from app.config import Settings
 from app.llm.router import ModelRouter, RouterError, TaskKind
@@ -269,6 +269,7 @@ async def handle_turn(
         greetings.get(message.strip().lower().strip("!., "))
         or mode_help(message)
         or priority_help(message)
+        or high_risk_help(message)
         if source == "chat"
         else None
     )

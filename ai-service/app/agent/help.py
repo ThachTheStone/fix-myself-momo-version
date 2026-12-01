@@ -41,3 +41,17 @@ def priority_help(message: str) -> str | None:
         "‘Đặt ưu tiên 1 cho task báo cáo’. Nếu chưa xác định được task, "
         "hãy cung cấp thêm tên hoặc mã."
     )
+
+
+def high_risk_help(message: str) -> str | None:
+    text = _normalize(message)
+    if not re.fullmatch(
+        r"(?:trong )?(?:che do )?(?:tu dong|auto),? "
+        r"(?:thao tac |hanh dong )?rui ro cao co (?:can |phai )?(?:duyet|xac nhan)",
+        text,
+    ):
+        return None
+    return (
+        "Có. Trong chế độ Tự động, thao tác rủi ro cao vẫn cần bạn duyệt trước khi thực hiện; "
+        "các thao tác rủi ro thấp và trung bình có thể chạy ngay."
+    )
