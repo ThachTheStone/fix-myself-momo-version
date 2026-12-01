@@ -224,13 +224,13 @@ def test_training_tool_schema_matches_runtime() -> None:
     assert saved == build_p0_registry().specs()
 
 
-def test_focus_and_reschedule_data_are_separate_and_valid() -> None:
+def test_new_training_data_are_separate_and_valid() -> None:
     from datetime import datetime
 
     from app.tools.server_tools import build_p0_registry
 
     registry = build_p0_registry()
-    for name in ("focus", "reschedule"):
+    for name in ("focus", "reschedule", "assistant-help"):
         train = read_rows(ROOT / f"training/train-{name}.jsonl")
         test = read_rows(ROOT / f"training/{name}-new-test.jsonl")
         assert {row["message"] for row in train}.isdisjoint(row["message"] for row in test)
