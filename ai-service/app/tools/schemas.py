@@ -165,6 +165,37 @@ class ReprioritizeTasksArgs(BaseModel):
     reason: str = Field(default="", max_length=500)
 
 
+class RescheduleItem(BaseModel):
+    taskId: str = Field(min_length=1, max_length=64)
+    deadline: AwareDatetime
+
+    @field_validator("deadline", mode="before")
+    @classmethod
+    def _normalize_deadline(cls, value: Any) -> Any:
+        return _attach_default_tz(value)
+
+    @field_validator("deadline", mode="after")
+    @classmethod
+    def _validate_deadline(cls, value: AwareDatetime, info: ValidationInfo) -> AwareDatetime:
+        checked = _check_not_past(value, info)
+        assert checked is not None
+        return checked
+
+
+class RescheduleTasksArgs(BaseModel):
+    """Tham số dời hạn nhiều công việc."""
+
+    items: list[RescheduleItem] = Field(min_length=1, max_length=50)
+    reason: str = Field(default="", max_length=500)
+
+    @field_validator("items")
+    @classmethod
+    def _distinct_tasks(cls, items: list[RescheduleItem]) -> list[RescheduleItem]:
+        if len({item.taskId for item in items}) != len(items):
+            raise ValueError("mỗi task chỉ được xuất hiện một lần")
+        return items
+
+
 class CreateReminderArgs(BaseModel):
     """Tham số tạo nhắc nhở kèm thông báo trên máy (QĐ-HARNESS-009, [INV-HARNESS-11])."""
 

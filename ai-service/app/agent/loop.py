@@ -348,6 +348,22 @@ async def handle_turn(
             )
             return
 
+        if turn_model == "small" and not force_cloud:
+            large_batch = False
+            for call in resp.tool_calls:
+                if call.name not in ("reprioritize_tasks", "reschedule_tasks"):
+                    continue
+                try:
+                    items = _parse_raw_arguments(call.arguments).get("items")
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(items, list) and len(items) > 5:
+                    large_batch = True
+                    break
+            if large_batch and step < settings.max_tool_steps:
+                force_cloud = True
+                continue
+
         if not resp.tool_calls:
             if resp.content:
                 yield SSEEvent(event="text", data={"delta": resp.content})

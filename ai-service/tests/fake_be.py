@@ -359,6 +359,38 @@ def create_fake_be_app(state: FakeBEState | None = None) -> tuple[FastAPI, FakeB
             be_state.idempotency[(user, idempotency_key)] = resp
         return resp
 
+    @app.post("/api/tasks/batch-reschedule")
+    async def batch_reschedule(
+        body: FakeBatchPriorityBody,
+        authorization: str | None = Header(default=None),
+        x_turn_id: str | None = Header(default=None),
+        idempotency_key: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        user = _auth_user(authorization)
+        if idempotency_key and (user, idempotency_key) in be_state.idempotency:
+            return be_state.idempotency[(user, idempotency_key)]
+        ids = [str(item["id"]) for item in body.items]
+        if any(tid not in be_state.tasks or be_state.tasks[tid]["owner"] != user for tid in ids):
+            raise HTTPException(status_code=404, detail="Task not found")
+        before = {tid: dict(be_state.tasks[tid]) for tid in ids}
+        for item in body.items:
+            be_state.tasks[str(item["id"])]["deadline"] = item["deadline"]
+        action_id = str(uuid.uuid4())
+        be_state.action_logs.append(
+            {
+                "actionId": action_id,
+                "turnId": x_turn_id,
+                "userId": user,
+                "tool": "reschedule_tasks",
+                "entityType": "batch",
+                "beforeMap": before,
+            }
+        )
+        response = {"data": [be_state.tasks[tid] for tid in ids], "actionId": action_id}
+        if idempotency_key:
+            be_state.idempotency[(user, idempotency_key)] = response
+        return response
+
     @app.post("/api/reminders")
     async def create_reminder(
         body: FakeReminderBody,

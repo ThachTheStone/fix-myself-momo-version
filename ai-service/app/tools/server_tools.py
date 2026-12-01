@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
 from app.docs.planner import TaskPlan
-from app.tools.be_client import BEResponse
+from app.tools.be_client import BEResponse, compute_idempotency_key
 from app.tools.registry import Tool, ToolContext, ToolRegistry
 from app.tools.schemas import (
     CompleteTaskArgs,
@@ -18,6 +18,7 @@ from app.tools.schemas import (
     GetTaskArgs,
     ListTasksArgs,
     ReprioritizeTasksArgs,
+    RescheduleTasksArgs,
     SearchTasksArgs,
     SetPriorityArgs,
     StartFocusSessionArgs,
@@ -257,6 +258,22 @@ async def _call_reprioritize_tasks(args: BaseModel, ctx: ToolContext) -> BERespo
     )
 
 
+async def _call_reschedule_tasks(args: BaseModel, ctx: ToolContext) -> BEResponse:
+    parsed = cast(RescheduleTasksArgs, args)
+    return await ctx.be.request(
+        "POST",
+        "/api/tasks/batch-reschedule",
+        jwt=ctx.jwt,
+        turn_id=ctx.turn_id,
+        json_body={
+            "items": [
+                {"id": item.taskId, "deadline": item.deadline.isoformat()} for item in parsed.items
+            ]
+        },
+        idempotency_key=compute_idempotency_key(ctx.turn_id, "reschedule_tasks", parsed),
+    )
+
+
 async def _call_create_reminder(args: BaseModel, ctx: ToolContext) -> BEResponse:
     parsed = cast(CreateReminderArgs, args)
     return await ctx.be.post(
@@ -381,6 +398,21 @@ def build_p0_registry() -> ToolRegistry:
             runs_on="server",
             call=_call_reprioritize_tasks,
             summarize=lambda r: "Đã sắp xếp lại ưu tiên các task",
+        )
+    )
+
+    registry.register(
+        Tool(
+            name="reschedule_tasks",
+            description=(
+                "Dời hạn nhiều task cùng lúc theo taskId và deadline. "
+                "Chỉ dùng khi biết rõ từng task và hạn mới; hỏi lại nếu thiếu thông tin."
+            ),
+            args_model=RescheduleTasksArgs,
+            risk="medium",
+            runs_on="server",
+            call=_call_reschedule_tasks,
+            summarize=lambda r: "Đã dời hạn các task",
         )
     )
 

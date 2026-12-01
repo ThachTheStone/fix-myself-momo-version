@@ -498,6 +498,61 @@
   {
     "type": "function",
     "function": {
+      "name": "reschedule_tasks",
+      "description": "Dời hạn nhiều task cùng lúc theo taskId và deadline. Chỉ dùng khi biết rõ từng task và hạn mới; hỏi lại nếu thiếu thông tin.",
+      "parameters": {
+        "$defs": {
+          "RescheduleItem": {
+            "properties": {
+              "taskId": {
+                "maxLength": 64,
+                "minLength": 1,
+                "title": "Taskid",
+                "type": "string"
+              },
+              "deadline": {
+                "format": "date-time",
+                "title": "Deadline",
+                "type": "string"
+              }
+            },
+            "required": [
+              "taskId",
+              "deadline"
+            ],
+            "title": "RescheduleItem",
+            "type": "object"
+          }
+        },
+        "description": "Tham số dời hạn nhiều công việc.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/RescheduleItem"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RescheduleTasksArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "create_reminder",
       "description": "Đặt nhắc nhở kèm thông báo trên thiết bị vào thời điểm remindAt (ISO 8601 +07:00) với nội dung message. Dùng khi người dùng nói 'nhắc tôi...', 'hẹn giờ nhắc...'.",
       "parameters": {

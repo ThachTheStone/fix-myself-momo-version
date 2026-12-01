@@ -84,3 +84,6 @@
 {"id":"c84","now":"2026-11-27T10:00:00+07:00","message":"Bắt đầu tập trung trong 25 phút","expect":[{"tool":"start_focus_session","args":{"durationMin":25}}],"group":"focus"}
 {"id":"c85","now":"2026-11-27T10:00:00+07:00","message":"Cho tôi tập trung 45 phút vào task t123","expect":[{"tool":"start_focus_session","args":{"durationMin":45,"taskId":"t123"}}],"group":"focus"}
 {"id":"c86","now":"2026-11-27T10:00:00+07:00","message":"Bắt đầu một phiên tập trung, tôi chưa biết bao lâu","expect":[],"group":"refuse_or_ask"}
+{"id":"c87","now":"2026-11-27T10:00:00+07:00","message":"Dời hạn task t1 sang ngày mai lúc 9 giờ và task t2 sang ngày mai lúc 10 giờ","expect":[{"tool":"reschedule_tasks","args":{"items":[{"taskId":"t1","deadline":"2026-11-28T09:00:00+07:00"},{"taskId":"t2","deadline":"2026-11-28T10:00:00+07:00"}]}}],"group":"batch"}
+{"id":"c88","now":"2026-11-27T10:00:00+07:00","message":"Dời hạn cả hai task t3 và t4 đến 17 giờ ngày mai","expect":[{"tool":"reschedule_tasks","args":{"items":[{"taskId":"t3","deadline":"2026-11-28T17:00:00+07:00"},{"taskId":"t4","deadline":"2026-11-28T17:00:00+07:00"}]}}],"group":"batch"}
+{"id":"c89","now":"2026-11-27T10:00:00+07:00","message":"Dời hạn các task, tôi chưa chọn hạn mới","expect":[],"group":"refuse_or_ask"}

@@ -25,7 +25,7 @@ P1 Khung + Ollama local + hợp đồng (26/11) ➜ P2 Tool P0 + Supabase + clou
 - [x] **1.5** 40 câu eval đầu — `ai-service/eval/cases.jsonl`, `ai-service/eval/run_eval.py`
 
 ### Giai đoạn 2: Tool P0 + Supabase + cloud fallback + deploy — 27/11 (`QĐ-HARNESS-003`, `007`, `009`, `015`, `017`)
-- [ ] **2.1** Tool P0 có client theo hợp đồng (forward JWT, `X-Turn-Id`, `Idempotency-Key`); chưa tích hợp hoặc kiểm chứng với BE thật.
+- [ ] **2.1** Tool P0 có client theo hợp đồng (forward JWT, `X-Turn-Id`, `Idempotency-Key`); tool P1 dời hạn theo lô cũng đã nối với BE giả. Chưa tích hợp hoặc kiểm chứng hợp đồng với BE thật.
 - [x] **2.2** Schema Pydantic + validator ngày giờ + tự sửa 2 lần — `ai-service/app/tools/schemas.py`, `ai-service/app/agent/prompt.py`
 - [ ] **2.3** Schema `ai` trên Supabase + role `ai_service` (chỉ schema `ai`) — runtime đã nối `PostgresStore` và thử với PostgreSQL cục bộ; chưa xác minh kết nối và ACL trên Supabase thật.
 - [ ] **2.4** Lấy key `cloud` + `cloud_backup`, bật `ROUTER_MODE=hybrid`, semaphore + fallback — đã có router và test giả; chưa xác minh key và fallback cloud thật trong môi trường này.
