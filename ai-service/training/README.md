@@ -84,6 +84,8 @@ Lượt tiếp theo thử `focus-upsampling-1200.jsonl`, `reschedule-upsampling-
 
 Lượt bổ sung hướng dẫn dùng `help-upsampling-5000.jsonl` (lặp `train-assistant-help.jsonl` 5.000 lần), `reschedule-upsampling-2500.jsonl` (lặp 2.500 lần) và `multistep-followups-aligned-1000.jsonl` (96 dòng tiếp nối lặp 1.000 lần), cùng các tập trung gian focus/clarification đã mô tả. Các lần lặp chỉ thay đổi tần suất chọn mẫu; hash dữ liệu và tham số được lưu trong metadata.
 
+Lượt sửa câu trả lời về quyền duyệt dùng `risk-upsampling-5000.jsonl`, `help-upsampling-2000.jsonl` và `multistep-followups-aligned-700.jsonl`, lần lượt lặp tập quyền duyệt 5.000 lần, tập hướng dẫn 2.000 lần và 96 mẫu tiếp nối 700 lần. Các tệp trung gian chỉ tăng tần suất, không phải câu độc lập; kết quả phải so với các bộ kiểm thử tách riêng.
+
 Tùy chọn `--recover-tool-calls` của `eval/run_eval.py` thử khôi phục một lời gọi tool bị thiếu đúng dấu `}` cuối từ token bytes do endpoint trả về. Runtime chỉ bật bằng `SMALL_RECOVER_TOOL_CALLS=true` và mặc định tắt; endpoint phải hỗ trợ logprobs. Việc khôi phục không bỏ qua kiểm tra schema hay chính sách Ask/Auto. Chỉ cân nhắc bật sau khi đánh giá model và endpoint cụ thể; kết quả thử V9 cùng các giới hạn nằm trong `RESULTS.md`.
 
 ## Xuất bản thử cho Ollama
