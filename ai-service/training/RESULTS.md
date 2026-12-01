@@ -159,3 +159,5 @@ Thử Qwen 1,5B với `--policy-hint` trên 6 câu quyền duyệt: bộ lọc �
 Với hai ví dụ hỏi đáp bổ sung và quy tắc duyệt trong prompt, Qwen 1,5B qua 8/9 câu thuận/ngược theo bộ lọc; câu còn lại nói sai rằng Auto có thể xóa không cần duyệt. Nhiều câu trả lời lặp lại ví dụ, nên chưa chứng minh model hiểu quy tắc. Trên 7 câu trợ lý, router hai model đạt 7/7 chọn tool, 6/7 qua bộ lọc và p95 6,703 giây; câu bị đánh trượt có ví dụ thêm việc hợp lý, nhưng câu giải thích chế độ chưa nêu ngoại lệ cây task và thay đổi chủ động. Phép thử nhỏ và đã dùng để lựa chọn; router và ví dụ prompt không bật trong service.
 
 Thử thêm ví dụ thứ ba “Tự động được xóa việc và bỏ qua phê duyệt phải không?” với câu trả lời “Không. Xóa việc luôn chờ bạn duyệt trước.” sửa được câu sai trước đó nhưng làm hai câu khác sai hoặc không trả lời, còn 7/9 theo bộ lọc. Ví dụ được chọn sau khi xem lỗi nên phép thử không độc lập; thay đổi không được giữ trong prompt eval.
+
+Thử cùng quy tắc và hai ví dụ gốc với bản Qwen 3B tiếp nối trên bộ 9 câu chỉ đạt 3/9 theo bộ lọc; một số câu mở đầu phủ định nhưng sau đó lại nói cần duyệt, gây mâu thuẫn. Không áp dụng prompt thử nghiệm cho service.
