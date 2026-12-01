@@ -1,5 +1,7 @@
 # Kết quả thử nghiệm cục bộ
 
+**Giới hạn so sánh:** các phép đo nhiều bước trước khi đồng bộ fixture đưa trực tiếp `{"tasks": [...]}` cho model, khác dạng `{"data": [...]}` mà agent dùng với backend giả. Các điểm cũ được giữ làm lịch sử, không xem là nghiệm thu luồng thật hoặc so sánh trực tiếp với phép đo sau điều chỉnh. Backend thật chưa được xác minh.
+
 Các kết quả dưới đây là thử nghiệm phát triển trên 20 câu đầu `dev-20.jsonl`, không phải đánh giá tổng quát hay kết quả kiểm thử với backend thật. Cùng bộ schema đầy đủ, phép chấm tham số khớp chính xác và định dạng Q4_K_M; thời gian thay đổi theo máy và trạng thái nạp model.
 
 | Phương án | Đúng tool | Đúng toàn bộ tham số | Trung vị |
@@ -107,3 +109,5 @@ Lượt tiếp tục V9 thêm 24 bước với dữ liệu nhiều bước mới
 Lượt tiếp theo dùng 80 mẫu đã chọn với suffix huấn luyện 96 token đạt 6/16 chuỗi tool và 4/16 tham số, tăng so với V9 nhưng chưa đạt. Kiểm tra token cho thấy suffix 96 có thể chỉ chứa kết quả tool và câu trả lời, trong khi yêu cầu gốc nằm ngoài phần tính gradient. Với suffix 256, toàn bộ 96 mẫu tiếp nối chứa câu yêu cầu gốc trong phần tính gradient; đã thử một bước trên hai mẫu, bao gồm mẫu dài 4.066 token, và máy chạy thành công. Đây là giả thuyết về nguyên nhân, cần so sánh có kiểm soát và chưa chứng minh cải thiện chất lượng.
 
 Đối chứng cùng model gốc, seed, dữ liệu và 80 bước với suffix 256 đạt 8/16 chuỗi tool nhưng vẫn chỉ 4/16 tham số; 2 ca không có/nhiều kết quả không gọi tool ghi và qua phép kiểm tra từ ngữ. Bộ phát triển đạt 20/20 tool và 19/20 tham số; bộ đa công cụ 56/60. Lời nhắc thử nghiệm về giờ cụ thể nâng chuỗi tool lên 9/16 nhưng tham số vẫn 4/16; không áp dụng. Những kết quả này chưa đạt nghiệm thu, và bộ câu tổng hợp đã được dùng để lựa chọn phương án.
+
+Sau khi bộ đánh giá được sửa cho cùng dạng `data` với backend giả, V9 đạt 6/16 chuỗi tool và 3/16 tham số trên bộ nhiều bước; bản suffix 256 đạt 9/16 và 4/16. Cả hai không ghi ở 2 ca không có/nhiều kết quả và qua phép kiểm tra từ ngữ tương ứng. Các bản này được huấn luyện trước khi sửa định dạng mẫu tiếp nối nên chưa được chọn triển khai; cần huấn luyện và đánh giá lại với dữ liệu đã đồng bộ.
