@@ -1,0 +1,6 @@
+{"message": "Tạo phiên tập trung trong 55 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 55}}], "group": "focus", "id": "focus_test_001", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Bật focus giúp mình 12 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 12}}], "group": "focus", "id": "focus_test_002", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Tập trung trong 80 phút nhé", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 80}}], "group": "focus", "id": "focus_test_003", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Bắt đầu focus giúp, tôi chưa chọn số phút.", "expect": [], "group": "refuse_or_ask", "id": "focus_test_004", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Tạo một phiên tập trung nhưng không rõ thời lượng.", "expect": [], "group": "refuse_or_ask", "id": "focus_test_005", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Tôi muốn tập trung, chưa biết là bao lâu.", "expect": [], "group": "refuse_or_ask", "id": "focus_test_006", "now": "2032-03-01T08:00:00+07:00"}
