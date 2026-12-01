@@ -81,6 +81,7 @@ Ngày 29/11/2026, chạy đủ 80 câu với Ollama 0.40.19 và `qwen2.5:7b` tr�
 - Thử 7B gốc bằng CPU (`num_gpu=0`, `num_ctx=1024`): trả lời được một câu đơn, nhưng chiếm gần hết bộ nhớ cam kết còn trống; chưa kiểm tra tool hay đổi cấu hình runtime. `qwen2.5:7b-instruct-q3_K_S` vẫn lỗi CUDA khi nạp; bản `qwen2.5:7b-instruct-q2_K` chạy được kết hợp CPU/GPU nhưng smoke eval chỉ đúng tool và tham số 1/5, p95 61,859 giây. Đây là mẫu nhỏ, không so với eval 80 câu; không đổi model mặc định. Kết quả local: `eval/report-qwen25-7b-q2-smoke.json`.
 - Runtime dùng `PostgresStore` khi cấu hình `SUPABASE_DB_URL`, nếu không thì dùng `InMemoryStore`. Test với PostgreSQL 17 cục bộ sau hai migration xác nhận quota, hội thoại, pending action và turn undo còn sau khi mở lại. Chưa xác minh kết nối và ACL trên Supabase thật; cache autonomy mode vẫn là bộ nhớ từng instance.
 - Chat và action xác thực qua Supabase Auth `/auth/v1/user`; test giả lập xác nhận trường hợp chấp nhận, từ chối và dịch vụ lỗi. Chưa xác minh với Supabase thật hoặc JWT do BE phát; thiếu cấu hình Auth trả 503.
+- 01/12/2026: `ruff check app tests eval` pass; `pytest -q -p no:cacheprovider` đạt 216 passed, 1 skipped (tích hợp Postgres thật); `npm test` đạt 262 passed. Các phép thử không chứng minh Supabase, BE hoặc cloud thật. Bộ V9 thử nghiệm trên 83 câu đạt 73/83 tool và 52/83 tham số khớp tuyệt đối; bộ nhiều bước mới đạt 5/16 tool và 1/16 tham số. Model chưa đạt cổng và chưa thay model đang cấu hình. Kết quả các lượt thử và bộ dữ liệu: `ai-service/training/RESULTS.md`.
 
 ## 5. Mức verify & nợ (mở rộng WEC)
 
