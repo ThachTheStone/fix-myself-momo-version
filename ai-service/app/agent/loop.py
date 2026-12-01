@@ -163,7 +163,11 @@ async def run_tool(
             "id": action_uuid,
             "tool": tool.name,
             "risk": tool.risk,
-            "title": f"Xác nhận {tool.name}",
+            "title": (
+                "Xác nhận phiên tập trung"
+                if tool.name == "start_focus_session"
+                else f"Xác nhận {tool.name}"
+            ),
             "preview": preview,
             "expiresAt": expires_at.isoformat(),
         }

@@ -46,6 +46,11 @@ async def test_focus_respects_mode_and_emits_client_action(mode: str) -> None:
         if mode == "ask_always":
             assert not state.focus_sessions
             assert [event.event for event in events] == ["pending_action"]
+            assert events[0].data["title"] == "Xác nhận phiên tập trung"
+            assert events[0].data["preview"]["items"][0] == {
+                "label": "Tập trung 25 phút",
+                "taskId": "t1",
+            }
             events = await approve_event(
                 events[0], store=store, registry=registry, settings=settings, be_client=be
             )
