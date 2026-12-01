@@ -33,6 +33,13 @@ def test_high_risk_help_screen_rejects_observed_wrong_answer() -> None:
     )
 
 
+def test_risk_screen_rejects_contradictory_automatic_deletion() -> None:
+    path = Path(__file__).resolve().parents[1] / "training/risk-polarity-new-test.jsonl"
+    row = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
+    assert _score_response(row, "Có, thao tác xóa cần bạn duyệt trước.") is True
+    assert _score_response(row, "Tự động xóa nhưng bạn vẫn cần xác nhận trước.") is False
+
+
 @pytest.mark.parametrize("enabled", [False, True])
 async def test_policy_hint_is_explicitly_opt_in(tmp_path, enabled) -> None:
     from app.llm.router import LLMResponse

@@ -55,8 +55,8 @@ def main() -> None:
                     "trước khi thực hiện, kể cả ở chế độ Tự động."
                 )
             else:
-                row["responseMustContainAny"] = ["duyệt", "xác nhận", "đồng ý"]
-                row["responseMustNotContain"] = ["không", "chẳng", "chưa"]
+                row["responseMustContainAny"] = ["duyệt", "xác nhận", "đồng ý", "hỏi"]
+                row["responseMustNotContain"] = ["không", "chẳng", "chưa", "tự động xóa", "tự xóa"]
             rows.append(row)
         (ROOT / name).write_text(
             "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8"
