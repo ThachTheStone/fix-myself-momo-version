@@ -230,10 +230,19 @@ def test_new_training_data_are_separate_and_valid() -> None:
     from app.tools.server_tools import build_p0_registry
 
     registry = build_p0_registry()
+    test_files = list((ROOT / "training").glob("*test*.jsonl")) + [
+        ROOT / "eval/cases.jsonl",
+        ROOT / "eval/holdout.jsonl",
+        ROOT / "eval/user-assistant-basics.jsonl",
+    ]
+    evaluation_messages = {
+        normalize(row["message"]) for path in test_files for row in read_rows(path)
+    }
     for name in ("focus", "reschedule", "assistant-help", "risk-help", "risk-polarity"):
         train = read_rows(ROOT / f"training/train-{name}.jsonl")
         test = read_rows(ROOT / f"training/{name}-new-test.jsonl")
         assert {row["message"] for row in train}.isdisjoint(row["message"] for row in test)
+        assert {normalize(row["message"]) for row in train}.isdisjoint(evaluation_messages)
         for row in train + test:
             for step in row["expect"]:
                 tool = registry.get(step["tool"])
