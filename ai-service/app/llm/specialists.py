@@ -29,6 +29,15 @@ def priority_specialist_route(message: str) -> bool:
     return bool(re.search(r"\b(uu tien|uoc luong|mat khoang|viec gap)\b", text))
 
 
+def personal_task_read(message: str) -> bool:
+    """Route explicit requests for a user's actual tasks to the tool specialist."""
+    text = _plain(message)
+    has_tasks = bool(re.search(r"\b(task|cong viec|viec)\b", text))
+    personal = bool(re.search(r"\b(cua toi|cua minh|hien co|chua xong|chua hoan thanh)\b", text))
+    read_request = bool(re.search(r"\b(tom tat|liet ke|xem|con|nhung|danh sach)\b", text))
+    return has_tasks and personal and read_request
+
+
 class Router(Protocol):
     async def complete(
         self, messages: list[dict[str, Any]], tools: list[dict[str, Any]], **kwargs: Any
@@ -121,6 +130,9 @@ class SpecialistRouter:
         user_text = next(
             (str(m.get("content") or "") for m in reversed(messages) if m.get("role") == "user"), ""
         )
+        if personal_task_read(user_text):
+            self.decisions.append("TOOL")
+            return await self.tools.complete(messages, tools, **kwargs)
         prompt = [
             {
                 "role": "system",

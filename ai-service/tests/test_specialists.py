@@ -5,6 +5,7 @@ from app.llm.specialists import (
     SpecialistRouter,
     TaskSpecialistRouter,
     ToolFirstRouter,
+    personal_task_read,
     priority_specialist_route,
 )
 
@@ -117,6 +118,24 @@ async def test_chat_is_answered_by_dialogue_model_without_tools():
     assert result.content == "Xin chào"
     assert dialogue.calls[1][1] == []
     assert not tool_model.calls
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["Tóm tắt các công việc hiện có của tôi.", "Tôi còn những việc nào chưa xong?"],
+)
+async def test_personal_task_reads_bypass_chat_classifier(message):
+    dialogue = FakeRouter()
+    tools = FakeRouter(LLMResponse(content="tool"))
+    router = SpecialistRouter(dialogue, tools)
+    result = await router.complete([{"role": "user", "content": message}], [{"tool": "example"}])
+    assert personal_task_read(message)
+    assert result.content == "tool" and not dialogue.calls
+    assert router.decisions == ["TOOL"]
+
+
+def test_general_task_help_is_not_forced_to_tool_specialist():
+    assert not personal_task_read("Hướng dẫn ngắn gọn cách thêm một công việc.")
 
 
 async def test_unknown_route_and_classifier_error_default_to_tool_model():
