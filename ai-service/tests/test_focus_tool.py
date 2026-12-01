@@ -83,3 +83,34 @@ async def test_focus_missing_duration_does_not_write() -> None:
         )
     assert not state.focus_sessions
     assert not any(event.event == "client_action" for event in result.events)
+
+
+async def test_focus_retry_reuses_backend_idempotency_key() -> None:
+    be_app, state = create_fake_be_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as client:
+        be = BEClient(client, base_url="http://fake-be")
+        ctx = ToolContext(user_id="u1", jwt="tok-1", turn_id="turn-1", be=be)
+        kwargs = dict(
+            registry=build_p0_registry(),
+            store=InMemoryStore(),
+            settings=Settings(router_mode="small_only", be_base_url="http://fake-be"),
+            tool_name="start_focus_session",
+            raw_args={"durationMin": 25},
+            ctx=ctx,
+            mode="auto",
+            source="chat",
+            now=FIXED_NOW,
+        )
+        first = await run_tool(**kwargs)
+        second = await run_tool(**kwargs)
+    first_id = next(
+        e.data["payload"]["sessionId"] for e in first.events if e.event == "client_action"
+    )
+    second_id = next(
+        e.data["payload"]["sessionId"] for e in second.events if e.event == "client_action"
+    )
+    assert first_id == second_id
+    assert len(state.focus_sessions) == 1
+    assert (
+        state.captured_headers[0]["idempotency_key"] == state.captured_headers[1]["idempotency_key"]
+    )
