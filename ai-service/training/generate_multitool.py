@@ -138,7 +138,7 @@ def make_split(prefix: str, topics: list[str], count: int, day: str) -> list[dic
                         "role": "tool",
                         "tool_call_id": "call_search",
                         "name": "search_tasks",
-                        "content": json.dumps(fixture, ensure_ascii=False),
+                        "content": json.dumps({"data": fixture["tasks"]}, ensure_ascii=False),
                     },
                 ],
             }

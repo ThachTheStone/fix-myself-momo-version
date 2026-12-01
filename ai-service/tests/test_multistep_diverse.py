@@ -57,7 +57,7 @@ def test_diverse_multistep_data_is_separate_and_has_valid_followup_arguments():
             schemas[step["tool"]].model_validate(step["args"], context={"now": now})
         if "messages" in row:
             fixture = json.loads(row["messages"][-1]["content"])
-            assert len(fixture["tasks"]) == 1
-            assert row["expect"][0]["args"]["taskId"] == fixture["tasks"][0]["id"]
+            assert len(fixture["data"]) == 1
+            assert row["expect"][0]["args"]["taskId"] == fixture["data"][0]["id"]
         if "tool_results" in row:
             assert row["expect"][1]["args"]["taskId"] == row["tool_results"][0]["tasks"][0]["id"]
