@@ -55,6 +55,8 @@ async def test_focus_respects_mode_and_emits_client_action(mode: str) -> None:
                 events[0], store=store, registry=registry, settings=settings, be_client=be
             )
         assert len(state.focus_sessions) == 1
+        done = next(event for event in events if event.event == "tool_done")
+        assert done.data["undoable"] is False
         action = next(event for event in events if event.event == "client_action")
         assert action.data["type"] == "start_focus"
         assert action.data["payload"]["durationMin"] == 25

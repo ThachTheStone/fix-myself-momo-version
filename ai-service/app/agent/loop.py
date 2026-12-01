@@ -70,7 +70,8 @@ async def _execute_tool_and_build_events(
         "turnId": ctx.turn_id,
         "tool": tool.name,
         "summary": summary,
-        "undoable": tool.risk != "read",
+        "undoable": tool.risk != "read" and tool.name != "undo_last_action"
+        and be_res.action_id is not None,
     }
     if be_res.action_id is not None:
         event_data["actionId"] = be_res.action_id
