@@ -17,6 +17,8 @@ bỏ giới hạn lượt chat của service, còn hạn mức cloud do nhà cun
 Eval hiện tại của Qwen2.5 3B chưa đạt tiêu chí chất lượng, đặc biệt với ngày giờ
 và yêu cầu nhiều bước. Cần kiểm thử trên máy demo và dữ liệu thật trước khi dùng.
 
+Một số câu hỏi hướng dẫn khớp chính xác về Ask/Auto hoặc thang ưu tiên được trả lời trực tiếp sau xác thực và kiểm tra quota, không cần gọi model hay backend task. Câu có thêm yêu cầu thao tác không được xử lý bằng câu trả lời này. Các cách hỏi khác vẫn đi qua model.
+
 Chạy các lệnh trong thư mục `ai-service`. Tạo `.env` từ `.env.example` và cấu hình `BE_BASE_URL`, `ROUTER_MODE` và model tương ứng trước khi chạy. Với Docker Desktop và BE/Ollama chạy trên máy host, dùng `http://host.docker.internal:8001` và `http://host.docker.internal:11434/v1`. Với các container chung mạng, dùng tên dịch vụ và cổng nội bộ.
 
 Để ứng dụng web gọi AI service, đặt `CORS_ORIGINS` thành danh sách origin đáng tin cậy cách nhau bằng dấu phẩy, ví dụ `http://localhost:5173`. Để trống thì tắt CORS; không dùng `*` hoặc `null`. Chỉ cấu hình origin của ứng dụng do mình kiểm soát.
