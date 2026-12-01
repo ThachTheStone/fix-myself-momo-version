@@ -406,7 +406,9 @@ def build_p0_registry() -> ToolRegistry:
             name="reschedule_tasks",
             description=(
                 "Dời hạn nhiều task cùng lúc theo taskId và deadline. "
-                "Chỉ dùng khi biết rõ từng task và hạn mới; hỏi lại nếu thiếu thông tin."
+                "Chỉ dùng khi biết rõ từng task và hạn mới; hỏi lại nếu thiếu thông tin. "
+                "items phải là danh sách đối tượng, mỗi đối tượng có taskId và deadline; "
+                "không gửi items dưới dạng danh sách mã hoặc deadline ở bên ngoài items."
             ),
             args_model=RescheduleTasksArgs,
             risk="medium",
