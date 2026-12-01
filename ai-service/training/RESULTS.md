@@ -144,7 +144,7 @@ Trên 6 câu hỏi mới yêu cầu trả lời có/không về quyền duyệt,
 
 Lượt tiếp nối phân biệt câu hỏi thuận/ngược được dừng sau 30 bước vì ổ hệ thống gần đầy; 10 bước còn lại chạy từ checkpoint với optimizer khởi tạo lại. Trên 9 câu hỏi quyền duyệt, bản này vẫn chỉ qua 2/9 theo bộ lọc và còn câu sai hoặc mâu thuẫn khi đọc thủ công, không cải thiện so với bản đối chứng. Bộ nhiều bước đạt 12/16 chuỗi tool và 8/16 tham số, focus 5/6, dời hạn 5/6 tham số có hiệu lực với 3 lời gọi khôi phục. Các mẫu này nhỏ và đã tham gia quá trình lựa chọn; bản mới chưa đạt nghiệm thu, không được bật.
 
-Một phép chẩn đoán với các câu trong tập huấn luyện cho thấy model xuất Q4 vẫn trả lời sai ở một câu đã được chọn huấn luyện ba lần; đây không phải đánh giá độc lập. Thử nạp trực tiếp adapter NF4 trên Windows hai cách đều gặp lỗi `access violation` khi nạp trọng số, nên chưa phân biệt được ảnh hưởng của huấn luyện và lượng tử hóa. Không xem các kết quả này là chứng minh nguyên nhân.
+Một phép chẩn đoán với các câu trong tập huấn luyện cho thấy model xuất Q4 vẫn trả lời sai ở một câu đã được chọn huấn luyện ba lần; đây không phải đánh giá độc lập. Thử nạp trực tiếp adapter NF4 khi GPU còn bị model khác chiếm gặp lỗi `access violation`. Sau khi giải phóng GPU, adapter đã nạp và sinh phản hồi, nhưng gặp lỗi mã hóa khi in kết quả và ổ C xuống dưới 1 GB trong lúc nạp; phép thử dừng, chưa có nội dung để so sánh. Chưa phân biệt được ảnh hưởng của huấn luyện và lượng tử hóa.
 
 Agent có thêm câu trả lời chính sách cố định cho một số câu hỏi ngắn, giới hạn từ vựng về Auto và xác nhận xóa/rủi ro cao; kiểm thử gồm câu hỏi và các câu có kèm yêu cầu thao tác để tránh nuốt lệnh. Cách này không sửa chất lượng model thô, không bao phủ mọi cách hỏi và vẫn cần kiểm thử với người dùng thực.
 
