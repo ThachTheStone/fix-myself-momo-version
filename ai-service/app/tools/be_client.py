@@ -29,6 +29,11 @@ class BEResponse:
     action_id: str | None = None
 
 
+def format_model_data(data: Any) -> str:
+    """Serialize successful tool data in the envelope consumed by the agent."""
+    return json.dumps({"data": data}, ensure_ascii=False, default=str)
+
+
 def compute_idempotency_key(turn_id: str, tool_name: str, args: BaseModel) -> str:
     """Sinh Idempotency-Key từ turnId + tool + args chuẩn hoá (QĐ-HARNESS-015, [INV-HARNESS-09])."""
     payload_dict = args.model_dump(mode="json", by_alias=True, exclude_none=True)

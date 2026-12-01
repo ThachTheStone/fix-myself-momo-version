@@ -18,6 +18,7 @@ from app.agent.time_hints import priority_hint, time_hint
 from app.config import Settings
 from app.llm.router import ModelRouter, ModelTarget
 from app.tools import server_tools
+from app.tools.be_client import format_model_data
 
 
 def _strip_accents(text: str) -> str:
@@ -232,17 +233,25 @@ async def _collect_calls(
             }
         )
         for index, tc in enumerate(response.tool_calls, start):
-            result = {"ok": True}
             if not _match_args(expected[index].get("args", {}), actual_calls[index]["arguments"]):
-                result = {"error": "No matching eval fixture"}
+                content = json.dumps({"error": "No matching eval fixture"}, ensure_ascii=False)
             elif index < len(fixtures):
-                result = fixtures[index]
+                fixture = fixtures[index]
+                if (
+                    tc.name in {"search_tasks", "list_tasks"}
+                    and isinstance(fixture, dict)
+                    and set(fixture) == {"tasks"}
+                ):
+                    fixture = fixture["tasks"]
+                content = format_model_data(fixture)
+            else:
+                content = format_model_data({"ok": True})
             messages.append(
                 {
                     "role": "tool",
                     "tool_call_id": tc.id,
                     "name": tc.name,
-                    "content": json.dumps(result, ensure_ascii=False),
+                    "content": content,
                 }
             )
     raise RuntimeError("Eval exceeded the tool step limit")

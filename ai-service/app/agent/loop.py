@@ -20,7 +20,7 @@ from app.policy import permission
 from app.policy.pending import build_action_preview
 from app.policy.permission import Mode, Source
 from app.store.memory import InMemoryStore, PendingActionRecord
-from app.tools.be_client import BEClient, BEError, BEResponse
+from app.tools.be_client import BEClient, BEError, BEResponse, format_model_data
 from app.tools.client_tools import build_client_action
 from app.tools.registry import Tool, ToolContext, ToolRegistry
 
@@ -183,7 +183,7 @@ async def run_tool(
 
     events, summary, be_res = await _execute_tool_and_build_events(tool, validated_args, ctx)
     return ToolExecutionResult(
-        for_model=json.dumps({"data": be_res.data}, ensure_ascii=False, default=str),
+        for_model=format_model_data(be_res.data),
         events=events,
         executed_ok=True,
         summary_line=summary,
