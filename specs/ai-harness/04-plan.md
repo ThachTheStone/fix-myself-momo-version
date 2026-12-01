@@ -37,7 +37,7 @@ P1 Khung + Ollama local + hợp đồng (26/11) ➜ P2 Tool P0 + Supabase + clou
 - [x] **3.1** Ma trận quyền + `pending_action` + approve/reject — `ai-service/app/policy/permission.py`, `ai-service/app/policy/pending.py`, `ai-service/app/api/actions.py`
 - [ ] **3.2** Tool `undo_last_action`; phối hợp BE `action_log` + undo (đã nối hợp đồng + `tests/fake_be.py`, chờ kiểm với BE thật)
 - [x] **3.3** Giới hạn quota, số bước, cắt ngữ cảnh — `ai-service/app/agent/context.py`
-- [ ] **3.4** Ghép với màn chat của FE trên 1 nền tảng — bản xem trước web đã có chat và Ask/Auto, kiểm thử với service/backend giả; chưa xác minh hệ thống thật với Supabase/BE.
+- [ ] **3.4** Ghép với màn chat của FE trên 1 nền tảng — bản xem trước web đã có chat và Ask/Auto; FE và service/backend giả đã được kiểm thử riêng, chưa xác minh luồng end-to-end với Supabase/BE thật.
 - [x] **3.5** Unit test policy — `ai-service/tests/test_permission.py`, `ai-service/tests/test_pending.py`
 
 ### Giai đoạn 4: Tài liệu, giọng nói, thông báo — 29/11 (`QĐ-HARNESS-011`, `012`)
