@@ -41,6 +41,18 @@ def main() -> None:
         for row in clarification:
             encode_case(tokenizer, tools, row, 4096, full_tools=True)
         print("Validated", len(clarification), "additional clarification examples")
+    multistep_path = root / "train-multistep-diverse.jsonl"
+    if multistep_path.exists():
+        followups = [
+            row
+            for line in multistep_path.read_text(encoding="utf-8").splitlines()
+            if (row := json.loads(line)).get("messages")
+        ]
+        for row in followups:
+            encoded = encode_case(tokenizer, tools, row, 4096, full_tools=True)
+            if row["message"] not in tokenizer.decode(encoded["input_ids"][-256:]):
+                raise ValueError(f"User request outside 256-token trainable suffix: {row['id']}")
+        print("Validated", len(followups), "followups with user context inside 256-token suffix")
 
 
 if __name__ == "__main__":
