@@ -122,7 +122,12 @@ async def test_chat_is_answered_by_dialogue_model_without_tools():
 
 @pytest.mark.parametrize(
     "message",
-    ["Tóm tắt các công việc hiện có của tôi.", "Tôi còn những việc nào chưa xong?"],
+    [
+        "Tóm tắt các công việc hiện có của tôi.",
+        "Tôi còn những việc nào chưa xong?",
+        "Liệt kê task của mình",
+        "Xem danh sách việc chưa hoàn thành",
+    ],
 )
 async def test_personal_task_reads_bypass_chat_classifier(message):
     dialogue = FakeRouter()
