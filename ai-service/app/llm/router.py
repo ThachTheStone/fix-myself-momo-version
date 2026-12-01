@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import uuid
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
@@ -13,6 +14,7 @@ os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 import litellm  # noqa: E402
 
 from app.config import Settings  # noqa: E402
+from app.llm.tool_recovery import recover_tool_call, token_bytes_text  # noqa: E402
 
 ModelTarget = Literal["small", "cloud", "cloud_backup"]
 TaskKind = Literal["chat", "document", "batch", "morning_plan", "datagen"]
@@ -25,6 +27,7 @@ class ToolCallSpec:
     id: str
     name: str
     arguments: str | dict[str, Any]
+    recovered: bool = False
 
 
 @dataclass
@@ -88,6 +91,9 @@ class LiteLLMClient:
             kwargs["response_format"] = response_format
 
         if target == "small":
+            if self._settings.small_recover_tool_calls and tools:
+                kwargs["logprobs"] = True
+                kwargs["top_logprobs"] = 1
             is_qwen3 = "qwen3" in self._settings.small_model_name.lower()
             if is_qwen3:
                 # Qwen3 qua /v1/chat/completions chỉ tắt thinking khi cuối user message có /no_think
@@ -136,6 +142,28 @@ class LiteLLMClient:
                 arguments = getattr(fn, "arguments", "{}")
             parsed_calls.append(ToolCallSpec(id=tc_id, name=name, arguments=arguments))
 
+        if (
+            target == "small"
+            and self._settings.small_recover_tool_calls
+            and tools
+            and not parsed_calls
+            and not content.strip()
+            and getattr(choice, "finish_reason", None) == "stop"
+        ):
+            raw_text = token_bytes_text(getattr(choice, "logprobs", None))
+            names = {tool["function"]["name"] for tool in tools}
+            recovered = recover_tool_call(raw_text, names) if raw_text is not None else None
+            if recovered is not None:
+                name, arguments = recovered
+                parsed_calls.append(
+                    ToolCallSpec(
+                        id=f"recovered_{uuid.uuid4().hex}",
+                        name=name,
+                        arguments=arguments,
+                        recovered=True,
+                    )
+                )
+
         return LLMResponse(content=content, tool_calls=parsed_calls, model_target=target)
 
 
@@ -159,16 +187,20 @@ class SmallHealthState:
         if self._consecutive_successes >= 3:
             self.small_down = False
 
-    async def probe(self, http_client: httpx.AsyncClient, base_url: str) -> bool:
+    async def probe(
+        self, http_client: httpx.AsyncClient, base_url: str, *, update: bool = True
+    ) -> bool:
         """Gọi GET /models trên endpoint small để cập nhật trạng thái."""
         try:
             resp = await http_client.get(f"{base_url.rstrip('/')}/models", timeout=3.0)
             if resp.status_code < 400:
-                self.record_success()
+                if update:
+                    self.record_success()
                 return True
-        except Exception:
+        except httpx.HTTPError:
             pass
-        self.record_failure()
+        if update:
+            self.record_failure()
         return False
 
 
@@ -282,7 +314,10 @@ class ModelRouter:
         for attempt in range(retries + 1):
             try:
                 return await self._client.complete(
-                    messages, tools, target="small", timeout_s=self._settings.small_timeout_s,
+                    messages,
+                    tools,
+                    target="small",
+                    timeout_s=self._settings.small_timeout_s,
                     max_tokens=self._settings.max_response_tokens,
                 )
             except (

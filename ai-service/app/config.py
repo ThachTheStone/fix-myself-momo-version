@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,11 +14,14 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    cors_origins: str = ""
     be_base_url: str = "http://127.0.0.1:8001"
     router_mode: Literal["small_only", "hybrid", "cloud_only"] = "small_only"
 
     small_model_base_url: str = "http://localhost:11434/v1"
     small_model_name: str = "qwen2.5:3b"
+    small_recover_tool_calls: bool = False
+    small_health_interval_s: float = Field(default=30.0, gt=0)
     small_timeout_s: float = 180.0
     small_max_concurrency: int = 1
     small_queue_timeout_s: float = 300.0
@@ -29,6 +33,8 @@ class Settings(BaseSettings):
     cloud_timeout_s: float = 30.0
 
     supabase_db_url: str = ""
+    supabase_url: str = ""
+    supabase_anon_key: str = ""
 
     daily_message_limit: int = 60
     max_tool_steps: int = 6
