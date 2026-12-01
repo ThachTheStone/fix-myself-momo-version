@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ValidationError
 
 from app.agent.context import build_messages, summarize_older_turns
+from app.agent.help import mode_help
 from app.agent.prompt import build_system_prompt
 from app.config import Settings
 from app.llm.router import ModelRouter, RouterError, TaskKind
@@ -259,7 +260,11 @@ async def handle_turn(
         "chào": "Chào bạn! Mình có thể giúp gì cho bạn?",
         "bye": "Tạm biệt bạn nhé!",
     }
-    greeting = greetings.get(message.strip().lower().strip("!., ")) if source == "chat" else None
+    greeting = (
+        greetings.get(message.strip().lower().strip("!., ")) or mode_help(message)
+        if source == "chat"
+        else None
+    )
     if greeting:
         await _persist_turn_and_summary(
             store, user_id, conversation_id, turn_id,

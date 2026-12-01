@@ -1,5 +1,5 @@
 {"id":"user_basic_01","now":"2037-05-14T09:00:00+07:00","message":"Chào bạn, bạn có thể giúp tôi những gì?","expect":[],"group":"chat"}
-{"id":"user_basic_02","now":"2037-05-14T09:00:00+07:00","message":"Chế độ Hỏi trước khác Tự động thế nào?","expect":[],"group":"chat","responseMustContain":["duyệt"]}
+{"id":"user_basic_02","now":"2037-05-14T09:00:00+07:00","message":"Chế độ Hỏi trước khác Tự động thế nào?","expect":[],"group":"chat","responseMustContain":["cao","duyệt"]}
 {"id":"user_basic_03","now":"2037-05-14T09:00:00+07:00","message":"Hướng dẫn ngắn gọn cách thêm một công việc.","expect":[],"group":"chat"}
 {"id":"user_basic_04","now":"2037-05-14T09:00:00+07:00","message":"Làm thế nào để chọn mức ưu tiên cho công việc?","expect":[],"group":"chat"}
 {"id":"user_basic_05","now":"2037-05-14T09:00:00+07:00","message":"Cảm ơn, hãy giải thích ngắn cách chia công việc lớn thành các bước nhỏ.","expect":[],"group":"chat"}
