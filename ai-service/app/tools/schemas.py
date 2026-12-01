@@ -185,6 +185,15 @@ class CreateReminderArgs(BaseModel):
         return checked
 
 
+class StartFocusSessionArgs(BaseModel):
+    """Tham số bắt đầu phiên tập trung theo hợp đồng dự kiến."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    durationMin: int = Field(gt=0, strict=True)
+    taskId: str | None = Field(default=None, min_length=1, max_length=64)
+
+
 class UndoLastActionArgs(BaseModel):
     """Tham số hoàn tác lượt thao tác gần nhất (QĐ-HARNESS-006)."""
 

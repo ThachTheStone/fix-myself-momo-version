@@ -40,12 +40,18 @@ class FakeReminderBody(BaseModel):
     taskId: str | None = None
 
 
+class FakeFocusBody(BaseModel):
+    durationMin: int
+    taskId: str | None = None
+
+
 class FakeBEState:
     """Trạng thái lưu trữ giả lập của BE .NET cho unit/integration test."""
 
     def __init__(self) -> None:
         self.tasks: dict[str, dict[str, Any]] = {}
         self.reminders: dict[str, dict[str, Any]] = {}
+        self.focus_sessions: dict[str, dict[str, Any]] = {}
         self.action_logs: list[dict[str, Any]] = []
         self.idempotency: dict[tuple[str, str], dict[str, Any]] = {}
         self.autonomy_modes: dict[str, str] = {}
@@ -126,6 +132,37 @@ def create_fake_be_app(state: FakeBEState | None = None) -> tuple[FastAPI, FakeB
             if t["owner"] == user and t.get("deadline") and from_ <= t["deadline"] <= to
         ]
         return {"data": {"tasks": items, "reminders": [], "focusSessions": []}}
+
+    @app.post("/api/focus-sessions")
+    async def start_focus(
+        body: FakeFocusBody,
+        authorization: str | None = Header(default=None),
+        x_turn_id: str | None = Header(default=None),
+        idempotency_key: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        user = _auth_user(authorization)
+        be_state.captured_headers.append(
+            {
+                "authorization": authorization or "",
+                "x_turn_id": x_turn_id or "",
+                "idempotency_key": idempotency_key or "",
+            }
+        )
+        if idempotency_key and (user, idempotency_key) in be_state.idempotency:
+            return be_state.idempotency[(user, idempotency_key)]
+        task = be_state.tasks.get(body.taskId) if body.taskId else None
+        if body.taskId and (not task or task["owner"] != user):
+            raise HTTPException(status_code=404, detail="Task not found")
+        session = {
+            "id": str(uuid.uuid4()),
+            "durationMin": body.durationMin,
+            "taskTitle": task["title"] if task else None,
+        }
+        be_state.focus_sessions[session["id"]] = session
+        response = {"data": session}
+        if idempotency_key:
+            be_state.idempotency[(user, idempotency_key)] = response
+        return response
 
     @app.post("/api/tasks")
     async def create_task(

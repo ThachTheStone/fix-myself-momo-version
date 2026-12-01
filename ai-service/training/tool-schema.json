@@ -540,6 +540,43 @@
   {
     "type": "function",
     "function": {
+      "name": "start_focus_session",
+      "description": "Bắt đầu phiên tập trung trong số phút người dùng yêu cầu, có thể gắn taskId. Ví dụ: 'tập trung 25 phút' → durationMin=25. Hỏi lại nếu thiếu thời lượng; không dùng để tạo nhắc nhở.",
+      "parameters": {
+        "additionalProperties": false,
+        "description": "Tham số bắt đầu phiên tập trung theo hợp đồng dự kiến.",
+        "properties": {
+          "durationMin": {
+            "exclusiveMinimum": 0,
+            "title": "Durationmin",
+            "type": "integer"
+          },
+          "taskId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Taskid"
+          }
+        },
+        "required": [
+          "durationMin"
+        ],
+        "title": "StartFocusSessionArgs",
+        "type": "object"
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "undo_last_action",
       "description": "Hoàn tác lượt thao tác ghi gần nhất khi người dùng nói 'hoàn tác', 'quay lại', 'undo cái vừa rồi'.",
       "parameters": {

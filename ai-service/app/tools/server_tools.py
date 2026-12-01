@@ -20,6 +20,7 @@ from app.tools.schemas import (
     ReprioritizeTasksArgs,
     SearchTasksArgs,
     SetPriorityArgs,
+    StartFocusSessionArgs,
     UndoLastActionArgs,
     UpdateTaskArgs,
 )
@@ -268,6 +269,17 @@ async def _call_create_reminder(args: BaseModel, ctx: ToolContext) -> BEResponse
     )
 
 
+async def _call_start_focus_session(args: BaseModel, ctx: ToolContext) -> BEResponse:
+    return await ctx.be.post(
+        "/api/focus-sessions",
+        args,
+        jwt=ctx.jwt,
+        turn_id=ctx.turn_id,
+        tool_name="start_focus_session",
+        write=True,
+    )
+
+
 async def _call_undo_last_action(args: BaseModel, ctx: ToolContext) -> BEResponse:
     parsed = cast(UndoLastActionArgs, args)
     target_turn = ctx.last_write_turn_id or ctx.turn_id
@@ -388,6 +400,22 @@ def build_p0_registry() -> ToolRegistry:
                 if isinstance(r.data, dict)
                 else "Đã đặt nhắc nhở"
             ),
+        )
+    )
+
+    registry.register(
+        Tool(
+            name="start_focus_session",
+            description=(
+                "Bắt đầu phiên tập trung trong số phút người dùng yêu cầu, có thể gắn taskId. "
+                "Ví dụ: 'tập trung 25 phút' → durationMin=25. Hỏi lại nếu thiếu thời lượng; "
+                "không dùng để tạo nhắc nhở."
+            ),
+            args_model=StartFocusSessionArgs,
+            risk="low",
+            runs_on="server_client",
+            call=_call_start_focus_session,
+            summarize=lambda r: "Đã bắt đầu phiên tập trung",
         )
     )
 

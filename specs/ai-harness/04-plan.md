@@ -53,7 +53,7 @@ P1 Khung + Ollama local + hợp đồng (26/11) ➜ P2 Tool P0 + Supabase + clou
 
 ### Giai đoạn 6: Chủ động + đóng băng — 01/12 (`QĐ-HARNESS-013`)
 - [ ] **6.1** Hàm chọn ba trigger và endpoint demo đã có; đã loại trạng thái task đóng/không rõ. Scheduler, lịch sử chống lặp và kênh nhận gợi ý còn phụ thuộc hợp đồng BE/FE.
-- [ ] **6.2** `start_focus_session` + `client_action` `start_focus`
+- [ ] **6.2** `start_focus_session` + `client_action` `start_focus` đã nối theo hợp đồng dự kiến và kiểm thử Ask/Auto với BE giả; còn xác nhận hợp đồng BE, thực thi trên FE và kiểm thử đầu-cuối thật. Model thử nghiệm vẫn gọi tool khi thiếu thời lượng; schema từ chối nhưng cần cải thiện câu trả lời.
 - [ ] **6.3** **18:00 đóng băng tính năng.** Tối: cả đội test chéo theo `06-verification.md` mục 3; seed 3 tài khoản demo
 
 ### Nộp — 02/12
