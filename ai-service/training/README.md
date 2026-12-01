@@ -68,7 +68,7 @@ Có thể lặp `--additional-data` để chọn nhiều tập bổ sung; không
 
 Ở lượt thử hỏi lại tiếp theo V11, tập `training/runs/clarification-upsampling-500.jsonl` được tạo bằng cách lặp nguyên nội dung `train-clarification.jsonl` 500 lần; đây là tăng xác suất chọn mẫu, không phải 12.500 câu độc lập. Tệp trung gian nằm trong `runs` và không được commit; có thể tạo lại từ dữ liệu gốc trước khi tái lập lượt chạy.
 
-Tập trung gian `training/runs/multistep-followups-300.jsonl` được tạo bằng cách chọn 96 dòng có `messages` trong `train-multistep-diverse.jsonl`, rồi lặp 300 lần theo thứ tự gốc. Đây là tăng tần suất mẫu sau kết quả tool, không phải thêm câu độc lập; file tạm không nằm trong Git và SHA-256 được ghi trong metadata huấn luyện.
+Các tập trung gian `training/runs/multistep-followups-300.jsonl` và `multistep-followups-aligned-300.jsonl` được tạo bằng cách chọn 96 dòng có `messages` trong `train-multistep-diverse.jsonl`, rồi lặp 300 lần theo thứ tự gốc. Tập đầu dùng dữ liệu trước khi sửa envelope; tập `aligned` dùng dữ liệu sau khi sửa. Đây là tăng tần suất mẫu sau kết quả tool, không phải thêm câu độc lập; file tạm không nằm trong Git và SHA-256 được ghi trong metadata huấn luyện.
 
 Với các mẫu có lịch sử tool, suffix quá ngắn có thể để câu yêu cầu gốc ngoài phần tính gradient. `python -m training.check_multitool_encoding` kiểm tra 96 mẫu này nằm trong suffix 256 token; dùng cùng `--train-suffix-tokens 256` khi thử nghiệm và kiểm thử kết quả, vì độ dài ngữ cảnh không tự bảo đảm chất lượng.
 
