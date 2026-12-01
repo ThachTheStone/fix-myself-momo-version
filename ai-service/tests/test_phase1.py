@@ -69,6 +69,11 @@ async def test_chat_requires_bearer_jwt() -> None:
 async def test_chat_mock_emits_all_six_sse_events() -> None:
     app = create_app(settings=Settings(router_mode="small_only"), llm_client=FakeLLM())
     async with app.router.lifespan_context(app):
+
+        async def verify_test_token(token: str) -> str:
+            return "test-user"
+
+        app.state.identity_verifier = verify_test_token
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app),
             base_url="http://testserver",
@@ -95,6 +100,7 @@ async def test_create_and_read_tools_forward_jwt_and_idempotency(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     be_app, be_state = create_fake_be_app()
+    be_state.autonomy_modes["jwt-secret-user-1"] = "ask_always"
     check_calls = 0
     original_check = permission.check
 
@@ -155,9 +161,37 @@ async def test_create_and_read_tools_forward_jwt_and_idempotency(
                 now=FIXED_NOW,
             )
         ]
+        pending = next(e for e in events if e.event == "pending_action")
+        record = await store.get_pending_action(pending.data["id"], "user-1")
+        assert record is not None and not be_state.tasks
+        from app.policy.pending import prepare_approval
+
+        record, args = await prepare_approval(
+            store=store,
+            registry=registry,
+            action_id=record.id,
+            user_id="user-1",
+            edited_args=None,
+            now=FIXED_NOW,
+        )
+        approved = await run_tool(
+            registry=registry,
+            store=store,
+            settings=settings,
+            tool_name=record.tool,
+            raw_args=args.model_dump(by_alias=True),
+            ctx=ToolContext(
+                user_id="user-1", jwt="jwt-secret-user-1", turn_id=record.turn_id, be=be_client
+            ),
+            mode="ask_always",
+            source="chat",
+            now=FIXED_NOW,
+            approved=True,
+        )
+        events.extend(approved.events)
 
     # Kiểm INV-HARNESS-01: mọi tool call đi qua permission.check()
-    assert check_calls == 2
+    assert check_calls == 3
     assert len(be_state.tasks) == 1
     saved_task = next(iter(be_state.tasks.values()))
     assert saved_task["title"] == "Nộp báo cáo"
@@ -171,8 +205,8 @@ async def test_create_and_read_tools_forward_jwt_and_idempotency(
 
     event_names = [e.event for e in events]
     assert "tool_done" in event_names
-    assert event_names[-1] == "done"
-    assert events[-1].data["toolCalls"] == 2
+    assert "done" in event_names
+    assert next(e for e in events if e.event == "done").data["toolCalls"] == 2
 
 
 async def test_idempotency_prevents_duplicate_task_in_same_turn() -> None:
@@ -195,6 +229,7 @@ async def test_idempotency_prevents_duplicate_task_in_same_turn() -> None:
             mode="by_risk",
             source="chat",
             now=FIXED_NOW,
+            approved=True,
         )
         await run_tool(
             registry=registry,
@@ -206,6 +241,7 @@ async def test_idempotency_prevents_duplicate_task_in_same_turn() -> None:
             mode="by_risk",
             source="chat",
             now=FIXED_NOW,
+            approved=True,
         )
 
     assert len(be_state.tasks) == 1
@@ -213,6 +249,7 @@ async def test_idempotency_prevents_duplicate_task_in_same_turn() -> None:
 
 async def test_schema_validation_retries_max_two_times() -> None:
     be_app, be_state = create_fake_be_app()
+    be_state.autonomy_modes["tok-1"] = "ask_always"
     # Model gửi priority=7 (sai), rồi deadline quá khứ (sai), rồi sửa đúng ở lần 3
     fake_llm = FakeLLM(
         responses=[
@@ -265,8 +302,59 @@ async def test_schema_validation_retries_max_two_times() -> None:
             )
         ]
 
-    assert len(be_state.tasks) == 1
-    assert any(e.event == "tool_done" for e in events)
+    assert len(be_state.tasks) == 0
+    assert any(e.event == "pending_action" for e in events)
+
+
+async def test_unknown_deadline_field_is_rejected_before_create() -> None:
+    be_app, be_state = create_fake_be_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as client:
+        result = await run_tool(
+            registry=build_phase1_registry(),
+            store=InMemoryStore(),
+            settings=Settings(),
+            tool_name="create_task",
+            raw_args={"title": "Báo cáo", "dueAt": "2026-11-28T23:59:00+07:00"},
+            ctx=ToolContext(
+                user_id="u", jwt="jwt", turn_id="t", be=BEClient(client, base_url="http://fake")
+            ),
+            mode="auto",
+            source="chat",
+            now=FIXED_NOW,
+        )
+    assert result.schema_error
+    assert not be_state.tasks
+
+
+@pytest.mark.parametrize(
+    "tool_name,args",
+    [
+        ("create_task", {"title": ""}),
+        ("create_reminder", {"message": "lời nhắc"}),
+        ("delete_task", {}),
+        ("complete_task", {}),
+    ],
+)
+@pytest.mark.parametrize("mode", ["auto", "ask_always"])
+async def test_incomplete_model_calls_cannot_write_or_create_pending(tool_name, args, mode) -> None:
+    be_app, be_state = create_fake_be_app()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as client:
+        result = await run_tool(
+            registry=build_phase1_registry(),
+            store=InMemoryStore(),
+            settings=Settings(),
+            tool_name=tool_name,
+            raw_args=args,
+            ctx=ToolContext(
+                user_id="u", jwt="jwt", turn_id="t", be=BEClient(client, base_url="http://fake")
+            ),
+            mode=mode,
+            source="chat",
+            now=FIXED_NOW,
+        )
+    assert result.schema_error
+    assert not result.events
+    assert not be_state.tasks and not be_state.reminders
 
 
 async def test_max_six_tool_steps_stops_loop() -> None:
@@ -309,10 +397,7 @@ async def test_max_six_tool_steps_stops_loop() -> None:
 
 async def test_multiple_tool_calls_in_one_response_respect_limit() -> None:
     be_app, _ = create_fake_be_app()
-    calls = [
-        ToolCallSpec(id=str(index), name="list_tasks", arguments={})
-        for index in range(8)
-    ]
+    calls = [ToolCallSpec(id=str(index), name="list_tasks", arguments={}) for index in range(8)]
     client = FakeLLM(responses=[LLMResponse(tool_calls=calls), LLMResponse(content="Xong")])
     settings = Settings(router_mode="small_only", max_tool_steps=6)
     store = InMemoryStore()
@@ -320,9 +405,15 @@ async def test_multiple_tool_calls_in_one_response_respect_limit() -> None:
         events = [
             event
             async for event in handle_turn(
-                user_id="u1", jwt="tok-1", message="liệt kê", conversation_id="c1",
-                settings=settings, store=store, router=ModelRouter(settings, client=client),
-                registry=build_phase1_registry(), be=BEClient(http_client, base_url="http://fake-be"),
+                user_id="u1",
+                jwt="tok-1",
+                message="liệt kê",
+                conversation_id="c1",
+                settings=settings,
+                store=store,
+                router=ModelRouter(settings, client=client),
+                registry=build_phase1_registry(),
+                be=BEClient(http_client, base_url="http://fake-be"),
                 now=FIXED_NOW,
             )
         ]
@@ -464,3 +555,53 @@ async def test_get_task_and_get_schedule_routes() -> None:
 
     assert events[-1].data["toolCalls"] == 2
     assert any(e.event == "text" for e in events)
+
+
+@pytest.mark.parametrize(
+    "mode, expected_event, count",
+    [
+        ("ask_always", "pending_action", 0),
+        ("auto", "tool_done", 1),
+    ],
+)
+@pytest.mark.parametrize("recovered", [False, True])
+async def test_chat_selects_mode_per_request(
+    mode: str, expected_event: str, count: int, recovered: bool
+) -> None:
+    be_app, be_state = create_fake_be_app()
+    model = FakeLLM(
+        responses=[
+            LLMResponse(
+                tool_calls=[
+                    ToolCallSpec(
+                        id="create",
+                        name="create_task",
+                        arguments={"title": "Test"},
+                        recovered=recovered,
+                    )
+                ]
+            ),
+            LLMResponse(content="OK"),
+        ]
+    )
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as be_client:
+        app = create_app(
+            settings=Settings(supabase_db_url=""), llm_client=model, http_client=be_client
+        )
+        async with app.router.lifespan_context(app):
+
+            async def verify(token: str) -> str:
+                return "user-1"
+
+            app.state.identity_verifier = verify
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://test"
+            ) as api:
+                response = await api.post(
+                    "/ai/chat",
+                    json={"message": "add a task", "autonomyMode": mode},
+                    headers={"Authorization": "Bearer token"},
+                )
+    assert response.status_code == 200
+    assert f"event: {expected_event}" in response.text
+    assert len(be_state.tasks) == count

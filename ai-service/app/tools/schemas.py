@@ -72,6 +72,8 @@ class GetScheduleArgs(BaseModel):
 class CreateTaskArgs(BaseModel):
     """Tham số tạo một task mới (QĐ-HARNESS-009, [INV-HARNESS-07], [INV-HARNESS-11])."""
 
+    model_config = ConfigDict(extra="forbid")
+
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=4000)
     deadline: AwareDatetime | None = None

@@ -22,6 +22,7 @@ class PendingActionRecord:
     expires_at: datetime
     created_at: datetime
     retry_locked: bool = False
+    conversation_id: str | None = None
 
 
 @dataclass
@@ -154,7 +155,7 @@ class InMemoryStore:
             return "EXPIRED", rec
         if rec.status != "pending":
             return "NOT_FOUND", rec
-        if now > rec.expires_at:
+        if now >= rec.expires_at:
             rec.status = "expired"
             return "EXPIRED", rec
         rec.status = new_status
@@ -183,6 +184,11 @@ class InMemoryStore:
     def list_turn_messages(self, user_id: str, conversation_id: str) -> list[dict[str, Any]]:
         """Lấy lịch sử thô để trích các lượt cũ cần tóm tắt."""
         return list(self._messages.get((user_id, conversation_id), []))
+
+    async def list_turn_messages_async(
+        self, user_id: str, conversation_id: str
+    ) -> list[dict[str, Any]]:
+        return self.list_turn_messages(user_id, conversation_id)
 
     def get_cached_autonomy_mode(
         self, user_id: str, now_monotonic: float, ttl_s: int
@@ -214,3 +220,9 @@ class InMemoryStore:
     def set_last_write_turn_id(self, user_id: str, conversation_id: str, turn_id: str) -> None:
         """Lưu turnId của thao tác ghi gần nhất để hỗ trợ undo_last_action."""
         self._last_write_turn[(user_id, conversation_id)] = turn_id
+
+    async def read_last_write_turn(self, user_id: str, conversation_id: str) -> str | None:
+        return self.get_last_write_turn_id(user_id, conversation_id)
+
+    async def save_last_write_turn(self, user_id: str, conversation_id: str, turn_id: str) -> None:
+        self.set_last_write_turn_id(user_id, conversation_id, turn_id)

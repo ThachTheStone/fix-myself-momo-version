@@ -155,6 +155,7 @@ async def run_tool(
             status="pending",
             expires_at=expires_at,
             created_at=now,
+            conversation_id=ctx.conversation_id,
         )
         await store.save_pending_action(record)
         pending_payload: dict[str, Any] = {
@@ -196,7 +197,8 @@ async def _persist_turn_and_summary(
     turn_messages: list[dict[str, Any]],
 ) -> None:
     await store.append_turn_messages(user_id, conversation_id, turn_id, turn_messages)
-    summary_text = summarize_older_turns(store.list_turn_messages(user_id, conversation_id))
+    history = await store.list_turn_messages_async(user_id, conversation_id)
+    summary_text = summarize_older_turns(history)
     if summary_text:
         await store.update_conversation_summary(user_id, conversation_id, summary_text)
 
@@ -241,6 +243,7 @@ async def handle_turn(
     task_kind: TaskKind = "chat",
     now: datetime | None = None,
     count_quota: bool = True,
+    autonomy_mode: Mode | None = None,
 ) -> AsyncIterator[SSEEvent]:
     """Xử lý lượt chat và phát SSE (QĐ-HARNESS-010, [INV-HARNESS-07], [INV-HARNESS-08])."""
     current_now = now or datetime.now(VN_TZ)
@@ -286,7 +289,7 @@ async def handle_turn(
         return
 
     try:
-        mode = await _fetch_autonomy_mode(
+        mode = autonomy_mode or await _fetch_autonomy_mode(
             store, be, settings, user_id=user_id, jwt=jwt, turn_id=turn_id
         )
     except BEError as exc:
@@ -306,7 +309,8 @@ async def handle_turn(
         jwt=jwt,
         turn_id=turn_id,
         be=be,
-        last_write_turn_id=store.get_last_write_turn_id(user_id, conversation_id),
+        last_write_turn_id=await store.read_last_write_turn(user_id, conversation_id),
+        conversation_id=conversation_id,
     )
     turn_messages: list[dict[str, Any]] = [{"role": "user", "content": message}]
     done_summaries: list[str] = []
@@ -434,7 +438,7 @@ async def handle_turn(
                     and tc.name != "undo_last_action"
                     for ev in result.events
                 ):
-                    store.set_last_write_turn_id(user_id, conversation_id, turn_id)
+                    await store.save_last_write_turn(user_id, conversation_id, turn_id)
                     ctx.last_write_turn_id = turn_id
 
             if result.schema_error:

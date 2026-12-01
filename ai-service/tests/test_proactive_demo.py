@@ -7,9 +7,13 @@ from tests.fake_be import create_fake_be_app
 from tests.fake_llm import FakeLLM
 
 
+async def verify_test_token(token: str) -> str:
+    return "test-user"
+
 async def test_demo_requires_auth_and_valid_trigger() -> None:
     app = create_app(settings=Settings(), llm_client=FakeLLM())
     async with app.router.lifespan_context(app):
+        app.state.identity_verifier = verify_test_token
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as api:
@@ -31,6 +35,7 @@ async def test_demo_write_requires_approval() -> None:
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as be_client:
         app = create_app(settings=Settings(), llm_client=model, http_client=be_client)
         async with app.router.lifespan_context(app):
+            app.state.identity_verifier = verify_test_token
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as api:
@@ -49,6 +54,7 @@ async def test_voice_text_uses_normal_chat_path() -> None:
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as be_client:
         app = create_app(settings=Settings(), llm_client=model, http_client=be_client)
         async with app.router.lifespan_context(app):
+            app.state.identity_verifier = verify_test_token
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as api:

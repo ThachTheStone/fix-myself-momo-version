@@ -16,7 +16,9 @@ def test_daily_limit_and_trigger_conditions() -> None:
         TaskSnapshot("done", "done", NOW - timedelta(days=1)),
     ]
     assert select_suggestions(tasks, now=NOW, sent_today=0, last_sent={}) == [
-        Suggestion("morning_plan"), Suggestion("overdue", "late"), Suggestion("due_soon", "soon")
+        Suggestion("morning_plan"),
+        Suggestion("overdue", "late"),
+        Suggestion("due_soon", "soon"),
     ]
     assert select_suggestions(tasks, now=NOW, sent_today=3, last_sent={}) == []
 
@@ -37,3 +39,19 @@ def test_deduplication_and_daily_quota() -> None:
 def test_timezone_is_required() -> None:
     with pytest.raises(ValueError):
         select_suggestions([], now=NOW.replace(tzinfo=None), sent_today=0, last_sent={})
+
+
+def test_closed_and_unknown_tasks_do_not_trigger_suggestions() -> None:
+    tasks = [
+        TaskSnapshot(status, status, NOW - timedelta(hours=1))
+        for status in ("done", "completed", "canceled", "cancelled", "unknown")
+    ]
+    assert select_suggestions(tasks, now=NOW, sent_today=0, last_sent={}) == []
+
+
+def test_open_status_can_trigger_a_suggestion() -> None:
+    tasks = [TaskSnapshot("active", "open", NOW - timedelta(hours=1))]
+    assert select_suggestions(tasks, now=NOW, sent_today=0, last_sent={}) == [
+        Suggestion("morning_plan"),
+        Suggestion("overdue", "active"),
+    ]

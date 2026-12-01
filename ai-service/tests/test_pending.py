@@ -45,7 +45,15 @@ async def _seed_pending(
     tool: str = "delete_task",
     args: dict[str, Any] | None = None,
     expires_at: datetime | None = None,
+    conversation_id: str | None = None,
 ) -> None:
+    async def verify_test_token(token: str) -> str:
+        import base64
+
+        payload = token.split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))["sub"]
+
+    app.state.identity_verifier = verify_test_token
     record = PendingActionRecord(
         id=action_id,
         user_id=user_id,
@@ -58,6 +66,7 @@ async def _seed_pending(
         status="pending",
         expires_at=expires_at or (FIXED_NOW + timedelta(minutes=30)),
         created_at=FIXED_NOW,
+        conversation_id=conversation_id,
     )
     await app.state.store.save_pending_action(record)
 
@@ -101,7 +110,7 @@ async def test_approve_executes_tool_and_blocks_double_approve(
         )
         async with app.router.lifespan_context(app):
             app.state.clock_now = lambda: FIXED_NOW
-            await _seed_pending(app, action_id="p-del", user_id="user-a")
+            await _seed_pending(app, action_id="p-del", user_id="user-a", conversation_id="conv")
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app),
                 base_url="http://testserver",
@@ -114,6 +123,7 @@ async def test_approve_executes_tool_and_blocks_double_approve(
                     "/ai/actions/p-del/approve",
                     headers={"Authorization": f"Bearer {jwt_a}"},
                 )
+                last_write = await app.state.store.read_last_write_turn("user-a", "conv")
 
     assert r1.status_code == 200
     events = _parse_sse(r1.text)
@@ -125,6 +135,7 @@ async def test_approve_executes_tool_and_blocks_double_approve(
     assert checks == ["delete_task"]
     assert r2.status_code == 404
     assert r2.json()["detail"]["code"] == "PENDING_NOT_FOUND"
+    assert last_write == "turn-orig"
 
 
 async def test_approve_with_edited_args_and_invalid_args() -> None:
@@ -214,6 +225,30 @@ async def test_approve_expired_returns_410_and_does_not_write() -> None:
     assert resp.status_code == 410
     assert resp.json()["detail"]["code"] == "PENDING_EXPIRED"
     assert len(be_state.action_logs) == 0
+
+
+async def test_approve_at_expiry_returns_410_without_writing() -> None:
+    be_state = FakeBEState()
+    jwt_a = _jwt_for("user-a")
+    be_state.tasks["t1"] = {"id": "t1", "owner": jwt_a, "title": "Task", "priority": 3}
+    be_app, _ = create_fake_be_app(be_state)
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as be_http:
+        app = create_app(settings=Settings(), llm_client=FakeLLM(), http_client=be_http)
+        async with app.router.lifespan_context(app):
+            await _seed_pending(app, action_id="p-boundary", expires_at=FIXED_NOW)
+            app.state.clock_now = lambda: FIXED_NOW
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+            ) as api:
+                response = await api.post(
+                    "/ai/actions/p-boundary/approve",
+                    headers={"Authorization": f"Bearer {jwt_a}"},
+                )
+
+    assert response.status_code == 410
+    assert response.json()["detail"]["code"] == "PENDING_EXPIRED"
+    assert not be_state.action_logs
 
 
 async def test_reject_and_cross_user_isolation() -> None:

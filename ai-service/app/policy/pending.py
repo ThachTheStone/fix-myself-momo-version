@@ -89,7 +89,7 @@ async def prepare_approval(
         raise PendingActionError(410, "PENDING_EXPIRED", "Yêu cầu duyệt đã hết hạn")
     if existing.status != "pending":
         raise PendingActionError(404, "PENDING_NOT_FOUND", "Yêu cầu đã được xử lý trước đó")
-    if current_now > existing.expires_at:
+    if current_now >= existing.expires_at:
         await store.transition_pending_status(action_id, user_id, "expired", current_now)
         raise PendingActionError(410, "PENDING_EXPIRED", "Yêu cầu duyệt đã hết hạn")
 
