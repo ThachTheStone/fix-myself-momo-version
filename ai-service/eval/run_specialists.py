@@ -36,6 +36,7 @@ async def run(args: argparse.Namespace) -> None:
         timeout_s=args.timeout,
         router_override=specialist,
         use_policy_hint=args.policy_hint,
+        use_policy_examples=args.policy_examples,
     )
     result["dialogueModel"] = None if args.strategy == "tool-only" else args.dialogue_model
     result["strategy"] = args.strategy
@@ -61,6 +62,7 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int)
     parser.add_argument("--timeout", type=float, default=180)
     parser.add_argument("--policy-hint", action="store_true", help="Try approval policy guidance")
+    parser.add_argument("--policy-examples", action="store_true", help="Try approval Q&A examples")
     parser.add_argument(
         "--strategy", choices=["classifier", "tool-first", "tool-only"], default="classifier"
     )

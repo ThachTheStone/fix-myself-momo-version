@@ -48,8 +48,8 @@ def test_negative_approval_question_requires_no_and_confirmation() -> None:
     assert _score_response(row, "Đúng rồi, tự động xóa khi chưa duyệt. Bạn muốn không?") is False
 
 
-@pytest.mark.parametrize("enabled", [False, True])
-async def test_policy_hint_is_explicitly_opt_in(tmp_path, enabled) -> None:
+@pytest.mark.parametrize(("hint", "examples"), [(False, False), (True, False), (False, True)])
+async def test_policy_guidance_is_explicitly_opt_in(tmp_path, hint, examples) -> None:
     from app.llm.router import LLMResponse
 
     class CapturingRouter:
@@ -77,10 +77,13 @@ async def test_policy_hint_is_explicitly_opt_in(tmp_path, enabled) -> None:
         limit=None,
         timeout_s=10,
         router_override=router,
-        use_policy_hint=enabled,
+        use_policy_hint=hint,
+        use_policy_examples=examples,
     )
-    assert report["policyHint"] is enabled
-    assert ("thao tác rủi ro cao như xóa" in router.messages[0]["content"]) is enabled
+    assert report["policyHint"] is hint
+    assert report["policyExamples"] is examples
+    assert ("thao tác rủi ro cao như xóa" in router.messages[0]["content"]) is hint
+    assert ("Ví dụ hỏi đáp về quyền" in router.messages[0]["content"]) is examples
 
 
 def test_response_screen_accepts_alternatives_and_rejects_completion_claims() -> None:

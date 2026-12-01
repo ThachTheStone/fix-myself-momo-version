@@ -95,6 +95,8 @@ Tùy chọn `--recover-tool-calls` của `eval/run_eval.py` thử khôi phục m
 
 Tùy chọn eval `--policy-hint` thử thêm mô tả quy tắc duyệt Ask/Auto vào prompt. Tùy chọn này chỉ phục vụ so sánh model, mặc định tắt và chưa thay đổi prompt của service; cần kiểm thử câu trả lời, hồi quy và thời gian trước khi cân nhắc áp dụng.
 
+`--policy-examples` bổ sung hai ví dụ hỏi đáp về quyền duyệt trong eval, có thể dùng cùng `--policy-hint`. Đây là phép thử prompt, không phải huấn luyện hoặc cấu hình runtime; các câu đánh giá phải tách khỏi ví dụ và cần đọc nội dung, kể cả khi bộ lọc từ ngữ báo đạt.
+
 ## Xuất bản thử cho Ollama
 
 Model gốc [Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE) dùng Qwen Research License, có giới hạn mục đích sử dụng. Cần kiểm tra điều kiện giấy phép trước khi phân phối adapter hoặc dùng cho mục đích thương mại.
