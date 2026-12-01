@@ -1,0 +1,103 @@
+# Kết quả thử nghiệm cục bộ
+
+Các kết quả dưới đây là thử nghiệm phát triển trên 20 câu đầu `dev-20.jsonl`, không phải đánh giá tổng quát hay kết quả kiểm thử với backend thật. Cùng bộ schema đầy đủ, phép chấm tham số khớp chính xác và định dạng Q4_K_M; thời gian thay đổi theo máy và trạng thái nạp model.
+
+| Phương án | Đúng tool | Đúng toàn bộ tham số | Trung vị |
+| --- | ---: | ---: | ---: |
+| Qwen 2.5 3B gốc, Q4 | 20/20 | 1/20 | 2,953 giây |
+| Qwen 2.5 7B đang cấu hình | 20/20 | 10/20 | 7,102 giây |
+| LoRA V3, Q4 | 20/20 | 6/20 | 0,891 giây |
+| LoRA V4, Q4, bổ sung huấn luyện với đầy đủ schema | 20/20 | 9/20 | 0,891 giây |
+| LoRA V5, Q4, thêm 80 bước với đầy đủ schema | 20/20 | 13/20 | 0,875 giây |
+| LoRA V6, Q4, thêm 80 bước lấy mẫu tập trung | 20/20 | 14/20 | 0,890 giây |
+| LoRA V7, Q4, thêm 80 bước với ngày tham chiếu đa dạng | 20/20 | 14/20 | 0,875 giây |
+| LoRA V8, Q4, thêm 80 bước với ngày và giờ đa dạng | 20/20 | 14/20 | 0,883 giây |
+| LoRA V8 với gợi ý thử nghiệm về ngày giờ và ưu tiên | 20/20 | 17/20 | 1,930 giây |
+| LoRA V8, prompt lịch đã sửa, không gợi ý | 20/20 | 16/20 | 0,875 giây |
+| LoRA V8, prompt lịch đã sửa và gợi ý thử nghiệm | 19/20 | 18/20 | 1,930 giây |
+| Phân loại bằng Qwen 1.5B rồi gọi LoRA V4 | 18/20 | 8/20 | 10,008 giây |
+| LoRA V4 quyết định gọi tool trước, Qwen 1.5B xử lý câu trả lời thường | 20/20 | 9/20 | 0,890 giây |
+| xLAM-2-1B-FC chuyên tool, Q4, chạy CPU | 15/20 | 0/20 | 3,485 giây |
+| IBM Granite 3.3 2B, Q4, native Ollama tools | 0/20 | 0/20 | 1,485 giây |
+
+LoRA V8 chưa đạt ngưỡng 85% tham số và chưa được bật. Hai model phân loại trước còn bỏ sót một số yêu cầu thao tác; bản thử nghiệm không được bật trong service. Việc dùng ba schema chọn theo đáp án ở các phép đo phụ chỉ là đánh giá có thông tin trước, không phản ánh bộ định tuyến thực tế.
+
+Với gợi ý thử nghiệm, V8 đạt 149/156 tool (95,5%) và 120/156 tham số (76,9%) trên `fresh-test.jsonl`; chưa đạt ngưỡng. Nếu dùng kết quả này để chỉnh tiếp thì tập đó không còn là holdout độc lập cho lựa chọn cuối, cần tạo tập holdout mới với ngày và chủ đề khác.
+
+Các kết quả trên `fresh-test`, `time-test`, `cases` và `holdout` trong đoạn này dùng prompt lịch trước khi sửa. Việc chấm thêm theo tác dụng thực tế cho `create_task` chấp nhận `null` ở các trường tùy chọn đã biết được backend bỏ qua, nhưng vẫn loại trường lạ và không áp quy tắc này cho update; số đúng trên `fresh-test` khi đó là 123/156. Điểm khớp chính xác vẫn được giữ riêng.
+
+Sau sửa prompt lịch, V8 với gợi ý đạt 152/156 tool (97,4%), 132/156 tham số chính xác (84,6%) và 136/156 tương đương sau khi bỏ các `null` hợp lệ (87,2%) trên `fresh-test`. Tập này đã được dùng phân tích lỗi và không còn là holdout độc lập để lựa chọn cuối.
+
+Trên `time-test.jsonl`, V8 với gợi ý thử nghiệm đạt 208/215 tool (96,7%) và 186/215 tham số (86,5%). Đây là một bộ tổng hợp tách chủ đề, ngày và giờ, còn dùng chung các mẫu câu với dữ liệu huấn luyện; một bộ đạt không đủ bù cho bộ `fresh-test` chưa đạt.
+
+Sau sửa prompt lịch, cùng bộ `time-test` đạt 205/215 tool (95,3%) và 190/215 tham số chính xác (88,4%). Bộ này đã được đo trong vòng phát triển và không thay thế `final-independent` khi chọn bản cuối.
+
+Trên `eval/cases.jsonl`, V8 với gợi ý đạt 62/83 tool và 44/83 tham số, có 1 lỗi chạy; baseline Qwen 3B gốc là 65/83 tool và 26/83 tham số. Trên `eval/holdout.jsonl`, V8 với gợi ý đạt 20/20 tool và 16/20 tham số. Kết quả cho thấy có cải thiện tham số nhưng vẫn có suy giảm chọn tool trong hồi quy.
+
+Sau sửa prompt lịch, cùng cấu hình đạt 64/83 tool, 44/83 tham số và không có lỗi chạy trên `cases`; `holdout` đạt 20/20 tool, 18/20 tham số. Các dạng hàng loạt và nhiều bước vẫn cần cải thiện; không bật model chỉ vì một bộ test khác đạt ngưỡng.
+
+Trên bộ phát triển đa công cụ `multitool-test.jsonl`, V8 đạt 39/60 tool và tham số: 0/8 hàng loạt, 0/4 nhiều bước, 2/5 yêu cầu thiếu thông tin không gọi tool. Tập này dùng để phát triển; `multitool-final.jsonl` là bộ mới tách riêng để kiểm tra cuối.
+
+Với 10 câu trò chuyện trong `eval/specialists-chat.jsonl`, phương án tool trước không gọi tool ngoài ý muốn (10/10), trung vị 10,133 giây. Phép chấm tự động ở đây chỉ kiểm tra có câu trả lời và không gọi tool; nó không đánh giá nội dung. Đọc thủ công thấy câu trả lời về SMART và Pomodoro chưa chính xác/đầy đủ, nên không kết luận chất lượng hội thoại đạt yêu cầu.
+
+Hai câu SMART và Pomodoro đã được bổ sung kiểm tra cụm từ theo các ý cơ bản; chấm lại câu trả lời hiện có được 0/2. Đây chỉ là phép kiểm tra theo cụm từ, có thể từ chối cách diễn đạt đúng khác và không đủ để bảo đảm nội dung đúng về mặt ngữ nghĩa.
+
+Các phương án phân vai nằm trong `app/llm/specialists.py`, chỉ dùng bởi công cụ đánh giá; chúng chưa kết nối với runtime của service. Model tool không tự thực thi hành động: khi tích hợp, việc xác thực tham số và chế độ Ask/Auto vẫn phải do vòng agent và policy hiện có xử lý. Ví dụ chạy lại khi hai model đã có trong Ollama:
+
+```powershell
+.\.venv\Scripts\python.exe -m eval.run_specialists --strategy classifier --cases training/dev-20.jsonl --out training/report-classifier.json
+.\.venv\Scripts\python.exe -m eval.run_specialists --strategy tool-first --cases training/dev-20.jsonl --out training/report-tool-first.json
+.\.venv\Scripts\python.exe -m eval.run_specialists --strategy tool-first --cases eval/specialists-chat.jsonl --out training/report-chat.json
+```
+
+Các con số này không kiểm chứng độ an toàn của việc diễn đạt lại câu trả lời hoặc độ tin cậy khi nhiều người dùng đồng thời gửi yêu cầu. Cần kiểm tra riêng trước khi tích hợp vào runtime.
+
+`eval/run_eval.py --time-hints` có thể thử gợi ý ngày giờ và mức ưu tiên được tính bằng code cho một số cụm rõ ràng. Gợi ý này chưa được nối vào runtime và không tự thực thi hay sửa task; cần đánh giá trên bộ độc lập và xem xét các cách nói mơ hồ trước khi cân nhắc sử dụng.
+
+`eval/load_test.py` gửi đồng thời các yêu cầu tổng hợp tới model qua hàng đợi của `ModelRouter`; script chỉ đo phản hồi, không chạy tool hay ghi vào backend. Ví dụ: `python -m eval.load_test --model <model-ollama> --concurrency 5`. Đây là phép đo nhỏ trên một máy, không phải kiểm thử tải toàn bộ hệ thống; thành công ở đây chỉ nghĩa là nhận được phản hồi, không khẳng định tham số đúng.
+
+Với LoRA V5, 5 yêu cầu đồng thời và giới hạn xử lý một lượt, cả 5 nhận được phản hồi trong tổng 8,812 giây trên máy thử; yêu cầu cuối nhận phản hồi sau 8,765 giây. Phép đo gồm thời gian nạp model và không chấm tham số, không cho phép suy ra khả năng chịu tải production.
+
+`python -m eval.live_agent_smoke --model <model-ollama>` kiểm tra API chat với model Ollama thật qua backend giả lập: Ask phải tạo yêu cầu chờ duyệt và Auto phải tạo đúng một task giả. Phép thử không xác thực Supabase thật và không kiểm tra backend thật.
+
+LoRA V7 đã qua phép thử này: Ask trả `pending_action` và chưa ghi task giả; Auto trả `tool_done` và ghi đúng một task giả tên “mua sữa”. Đây là một kịch bản tích hợp mẫu, không thay thế bộ đánh giá chất lượng hay kiểm thử backend thật.
+
+xLAM được thử với adapter JSON thực nghiệm và cùng 20 câu cùng toàn bộ schema; nó chưa đạt yêu cầu, chưa được kết hợp vào service. Thời gian chạy CPU không so sánh trực tiếp với thời gian Qwen trên GPU. [Model xLAM](https://huggingface.co/Salesforce/xLAM-2-1b-fc-r-gguf) công bố giấy phép CC BY-NC 4.0. Chạy lại với model Ollama `fix-myself-xlam-cpu`:
+
+```powershell
+.\.venv\Scripts\python.exe -m eval.run_specialists --strategy tool-only --xlam --tool-model fix-myself-xlam-cpu --cases training/dev-20.jsonl --out training/report-xlam.json
+```
+
+[Granite 3.3 2B](https://ollama.com/library/granite3.3) được thử qua native tool calling trong Ollama; trên 20 câu nó không tạo tool call nào và có câu khẳng định đã tạo việc dù không gọi tool. Template Ollama có hỗ trợ tool, nhưng phép thử này chưa phân lập nguyên nhân. Model không được bật trong service.
+
+Huấn luyện V4 tiếp tục V3 thêm 20 bước; V5 tiếp tục V4 thêm 80 bước, trong đó 20 bước đầu và 60 bước sau lần tạm dừng với optimizer khởi tạo lại. Cả hai dùng toàn bộ schema và cache prefix không tính gradient; xem `README.md`. Các ca sai liên quan đến giữ nguyên tên, phân tích ưu tiên và ngày giờ tương đối. Cần tiếp tục huấn luyện hoặc cải thiện phương pháp, sau đó đánh giá trên bộ test độc lập và kiểm thử hồi quy trước khi triển khai.
+
+V9 tiếp tục V8 thêm 120 bước với dữ liệu đa công cụ và prompt lịch đã sửa. Không dùng gợi ý thời gian, V9 đạt 20/20 tên tool và 19/20 tham số chính xác trên bộ phát triển 20 câu; bộ đa công cụ đạt 42/60 tên tool. Bộ hỏi lại riêng đạt 9/10 không gọi tool và 7/10 theo phép kiểm tra từ ngữ, chưa đủ để triển khai.
+
+Phép kiểm tra từ ngữ sau đó được bổ sung cách nói “hãy cung cấp”: một trong các ca bị đánh trượt thực tế đã yêu cầu mã task. Điểm 7/10 ở trên là kết quả theo bộ chấm cũ; các phép chạy sau dùng bộ chấm đã sửa. Phép chấm này vẫn không thay thế đánh giá ý nghĩa câu trả lời.
+
+Một số câu đổi ưu tiên sinh JSON thiếu đúng một dấu ngoặc cuối; Ollama loại bỏ lời gọi lỗi. Tính năng thử nghiệm `small_recover_tool_calls` mặc định tắt, chỉ khôi phục một wrapper đầy đủ từ token bytes nếu JSON hợp lệ hoặc thiếu đúng một dấu ngoặc cuối. Sau đó tham số vẫn được kiểm tra và hành động vẫn đi qua policy Ask/Auto. Khi bật thử trên V9, bộ đa công cụ đạt 58/60 tên tool và 50/60 tham số khớp tuyệt đối; 16 lời gọi được khôi phục. Tám trường hợp ưu tiên thêm `reason` rỗng, trùng giá trị mặc định trong schema; điểm tuyệt đối giữ nguyên để phân biệt. Hai ca nhiều bước vẫn dừng sớm, và một trong năm ca cần hỏi lại không qua phép kiểm tra từ ngữ. Đây là tập phát triển, không phải kết quả độc lập hay đảm bảo an toàn.
+
+V10 tiếp tục V9 60 bước với dữ liệu hỏi lại bổ sung; optimizer được khởi tạo lại. Với khôi phục cú pháp bật, V10 đạt 19/20 tên tool và 16/20 tham số trên bộ phát triển ngắn, 55/60 tên tool và tham số trên bộ đa công cụ, và 8/10 không gọi tool trên bộ hỏi lại. Nó giảm so với V9 (tương ứng 20/20, 58/60 và 9/10 tên tool), nên không được chọn triển khai. Hai lời gọi sai trên bộ hỏi lại của V10 thiếu thời gian nhắc hoặc có tên rỗng; schema từ chối cả hai, nhưng chúng vẫn là lỗi model cần khắc phục.
+
+Kiểm tra V9 với khôi phục cú pháp trên bộ hồi quy cũ đạt 73/83 tên tool, 52/83 tham số chính xác tuyệt đối và 54/83 tham số có hiệu lực; bộ đa công cụ tách riêng đạt 59/60 tên tool, 51/60 chính xác tuyệt đối và 59/60 có hiệu lực (lý do rỗng được schema mặc định). Bộ 289 câu tổng hợp tách chủ đề và ngày tham chiếu đạt 277/289 tên tool và 211/289 tham số chính xác/có hiệu lực. Các tập cùng dựa trên mẫu tổng hợp nên không đại diện đầy đủ người dùng thật; những kết quả này chưa đạt yêu cầu để đưa V9 vào sử dụng tự động.
+
+Bộ 72 câu `regression-new-test.jsonl` được tạo thêm sau khi xem nhóm lỗi hồi quy, không chứa câu hỏi trong tập cũ và dùng chủ đề/ngày riêng. Trước khi huấn luyện trên tập bổ sung cùng mẫu, V9 đạt 66/72 tên tool và 52/72 tham số chính xác. Vì nhóm và mẫu được chọn sau khi xem lỗi, đây là phép so sánh có mục tiêu, không được coi là đánh giá hoàn toàn độc lập về mọi loại yêu cầu.
+
+Lượt thử V11 tiếp tục V9 thêm 15 bước, lấy mẫu gồm 4 câu thời lượng, 3 câu ưu tiên và các nhóm khác, learning rate 0,00005. Trên bộ 72 câu theo mục tiêu, V11 đạt 71/72 tên tool và 67/72 tham số chính xác; trên 20 câu phát triển đạt 20/20 và 19/20. Tuy nhiên bộ hỏi lại giảm còn 6/10 không gọi tool (V9 đạt 9/10), và bộ đa công cụ đạt 55/60 tên tool (V9 đạt 58/60). Bốn lời gọi không phù hợp trong bộ hỏi lại đều thiếu trường bắt buộc hoặc có tên rỗng; tám bài kiểm tra xác nhận schema từ chối chúng trong cả Ask và Auto. V11 chưa được chọn triển khai vì hồi quy này.
+
+Lượt bổ sung 15 bước từ V11 tăng mẫu hỏi lại, đạt 8/10 không gọi tool ở phép thử model, 68/72 tham số ở bộ 72 câu, 19/20 ở bộ phát triển ngắn, và 55/60 tool ở bộ đa công cụ. Thử cả vòng chat với Ollama thật và backend giả cho hai câu thiếu thời gian hoặc thiếu tên trong cả Ask lẫn Auto: 4/4 phản hồi yêu cầu bổ sung, không tạo bản ghi hoặc yêu cầu chờ duyệt. Đây là bốn tình huống mẫu và phép kiểm tra từ ngữ, không đảm bảo an toàn tổng quát.
+
+Bộ 83 câu hồi quy đạt 75/83 tool và 54/83 tham số có hiệu lực; bộ 289 câu đạt 273/289 tool và 201/289 tham số, giảm so với V9 (277/289 và 211/289). Phân tích so sánh cho thấy 26 câu trước đó đúng nay sai, chủ yếu nhắc nhở, ngày giờ và tìm kiếm; 16 câu trước đó sai nay đúng, chủ yếu về ưu tiên. Tập 289 câu đã được dùng trong phân tích này và không còn là bộ độc lập để chọn phương án tiếp theo. Bản thử chưa được chọn triển khai.
+
+Thử kết hợp V9 và bản V11 bổ sung bằng quy tắc chọn model cho câu tạo task có ưu tiên/thời lượng rõ ràng: ghép lại kết quả đã lưu đạt 225/289 tham số có hiệu lực và 286/289 tool, so với V9 là 211/289 và 277/289. Đây là phép ghép sau khi đã xem dữ liệu, không phải đánh giá độc lập. Khi chạy hai model thật trên 20 câu, kết quả 20/20 tool và tham số, trung vị 1,977 giây, p95 6,593 giây; trên 72 câu thời lượng/ưu tiên đạt 71/72 tool và 68/72 tham số, trung vị 0,531 giây, p95 5,657 giây. Chuyển model làm chậm một số yêu cầu; các phép đo này nhỏ và không kiểm thử tải thực tế.
+
+Luồng hai model chạy qua agent và backend giả: Ask tạo yêu cầu chờ duyệt, Auto tạo một task giả đúng tên và ưu tiên. Chưa có backend Supabase thật để xác nhận tích hợp. Quy tắc định tuyến vẫn chỉ là thử nghiệm và chưa bật trong service vì chưa vượt ngưỡng chất lượng trên bộ rộng.
+
+V9 với gợi ý thời gian trên bộ 289 câu đạt 266/289 tool, 203/289 tham số, trung vị 2,046 giây và p95 12,453 giây; kém V9 không gợi ý (277/289 tool, 211/289 tham số). Thử nhắc giữ nguyên nội dung trên 50 câu đầu cho 41/50 tham số có hiệu lực so với 37/50 của V9, nhưng làm 7 câu trước đúng thành sai, chủ yếu bỏ hạn chót. Đưa lời nhắc lên trước câu gốc đạt 40/50 tham số có hiệu lực và 47/50 tool. Những cách nhắc này chưa bật trong runtime.
+
+Với 1.290 ví dụ huấn luyện bổ sung đa dạng nội dung, bản tiếp tục từ V9 thêm 30 bước đạt 187/189 tool và 162/189 tham số trên bộ `content-new-test` (V9: 181/189 và 161/189); bộ phát triển 20 câu đạt 20/20 tool và 17/20 tham số (V9: 20/20 và 19/20). Bộ 83 câu cũ đạt 71/83 tool và 51/83 tham số khớp tuyệt đối; bộ đa công cụ đạt 55/60 tool. Bản thử không được chọn thay V9 vì hồi quy và cải thiện tham số rất nhỏ.
+
+Thử dùng bản này làm dự phòng cho V9 khi đầu ra rỗng hoặc nội dung sinh ra không khớp nguyên văn yêu cầu (chỉ đổi sang kết quả khác khi cùng tool và nội dung khớp): phép ghép kết quả đã lưu tăng từ 161 lên 169/189 tham số. Chạy hai model thật cho 189/189 tool, 167/189 tham số, trung vị 1,0 giây và p95 5,797 giây. Đây là phép thử trên dữ liệu tổng hợp; bộ định tuyến và dự phòng vẫn chỉ là thử nghiệm, chưa cấu hình trong service.
+
+Bộ nhiều bước mới `multistep-new-test.jsonl` gồm 16 câu tìm rồi thực hiện một trong bốn thao tác trên task duy nhất. Mốc V9 chỉ gọi đúng chuỗi tool 5/16 và đúng cả tham số 1/16; dữ liệu huấn luyện bổ sung tương ứng đã được tạo, chưa hoàn thành lượt huấn luyện hay kiểm thử lại. Hướng dẫn prompt thử nghiệm về việc tiếp tục sau kết quả duy nhất làm bộ hồi quy cũ giảm từ 52/83 xuống 50/83 tham số, nên chưa được áp dụng vào runtime.
