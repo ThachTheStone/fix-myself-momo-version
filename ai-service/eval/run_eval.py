@@ -289,6 +289,7 @@ async def run_eval(
     recover_tool_calls: bool = False,
     use_content_hints: bool = False,
     continue_single_match: bool = False,
+    use_policy_hint: bool = False,
 ) -> dict[str, Any]:
     settings = Settings()
     if target_model == "small":
@@ -337,6 +338,13 @@ async def run_eval(
             messages[0]["content"] += (
                 "\nNếu người dùng đã yêu cầu rõ thao tác và kết quả tìm kiếm chỉ có một task khớp, "
                 "tiếp tục gọi tool cho thao tác đó; hệ thống quyền sẽ yêu cầu duyệt khi cần."
+            )
+        if use_policy_hint:
+            messages[0]["content"] += (
+                "\nChế độ Hỏi trước cần duyệt mọi thay đổi. Chế độ Tự động có thể chạy "
+                "thao tác rủi ro thấp và trung bình, nhưng thao tác rủi ro cao như xóa "
+                "luôn cần người dùng duyệt. Cây task từ tài liệu và thay đổi chủ động cũng "
+                "luôn cần duyệt."
             )
         if use_time_hints:
             hints = [time_hint(row["message"], now), priority_hint(row["message"])]
@@ -419,6 +427,7 @@ async def run_eval(
         "timeHints": use_time_hints,
         "contentHints": use_content_hints,
         "continueSingleMatch": continue_single_match,
+        "policyHint": use_policy_hint,
         "recoverToolCalls": recover_tool_calls,
         "toolsProvided": [tool["function"]["name"] for tool in tools],
         "modelName": settings.small_model_name if target_model == "small" else settings.cloud_model,
@@ -478,6 +487,9 @@ def main() -> None:
         help="Try explicit single-match continuation guidance",
     )
     parser.add_argument(
+        "--policy-hint", action="store_true", help="Try experimental approval policy guidance"
+    )
+    parser.add_argument(
         "--tools", default=None, help="Comma-separated tools for a scoped benchmark"
     )
     args = parser.parse_args()
@@ -496,6 +508,7 @@ def main() -> None:
             recover_tool_calls=args.recover_tool_calls,
             use_content_hints=args.content_hints,
             continue_single_match=args.continue_single_match,
+            use_policy_hint=args.policy_hint,
         )
     )
     print(

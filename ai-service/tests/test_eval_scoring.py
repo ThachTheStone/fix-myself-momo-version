@@ -9,6 +9,7 @@ from eval.run_eval import (
     _score_clarification,
     _score_effective_args,
     _score_response,
+    run_eval,
 )
 
 
@@ -30,6 +31,41 @@ def test_high_risk_help_screen_rejects_observed_wrong_answer() -> None:
     assert (
         _score_response(row, "Không, thao tác rủi ro cao không yêu cầu người dùng duyệt.") is False
     )
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+async def test_policy_hint_is_explicitly_opt_in(tmp_path, enabled) -> None:
+    from app.llm.router import LLMResponse
+
+    class CapturingRouter:
+        messages = []
+
+        async def complete(self, messages, tools, **kwargs):
+            self.messages = messages
+            return LLMResponse(content="ok")
+
+    case = {
+        "id": "1",
+        "group": "chat",
+        "now": "2039-02-12T09:00:00+07:00",
+        "message": "Xin chào",
+        "expect": [],
+    }
+    source = tmp_path / "cases.jsonl"
+    source.write_text(json.dumps(case, ensure_ascii=False) + "\n", encoding="utf-8")
+    router = CapturingRouter()
+    report = await run_eval(
+        cases_path=source,
+        out_path=tmp_path / "report.json",
+        target_model="small",
+        model_name_override=None,
+        limit=None,
+        timeout_s=10,
+        router_override=router,
+        use_policy_hint=enabled,
+    )
+    assert report["policyHint"] is enabled
+    assert ("thao tác rủi ro cao như xóa" in router.messages[0]["content"]) is enabled
 
 
 def test_response_screen_accepts_alternatives_and_rejects_completion_claims() -> None:

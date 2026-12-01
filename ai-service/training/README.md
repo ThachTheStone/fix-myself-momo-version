@@ -88,6 +88,8 @@ Lượt sửa câu trả lời về quyền duyệt dùng `risk-upsampling-5000.
 
 Tùy chọn `--recover-tool-calls` của `eval/run_eval.py` thử khôi phục một lời gọi tool bị thiếu đúng dấu `}` cuối từ token bytes do endpoint trả về. Runtime chỉ bật bằng `SMALL_RECOVER_TOOL_CALLS=true` và mặc định tắt; endpoint phải hỗ trợ logprobs. Việc khôi phục không bỏ qua kiểm tra schema hay chính sách Ask/Auto. Chỉ cân nhắc bật sau khi đánh giá model và endpoint cụ thể; kết quả thử V9 cùng các giới hạn nằm trong `RESULTS.md`.
 
+Tùy chọn eval `--policy-hint` thử thêm mô tả quy tắc duyệt Ask/Auto vào prompt. Tùy chọn này chỉ phục vụ so sánh model, mặc định tắt và chưa thay đổi prompt của service; cần kiểm thử câu trả lời, hồi quy và thời gian trước khi cân nhắc áp dụng.
+
 ## Xuất bản thử cho Ollama
 
 Model gốc [Qwen2.5-3B-Instruct](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE) dùng Qwen Research License, có giới hạn mục đích sử dụng. Cần kiểm tra điều kiện giấy phép trước khi phân phối adapter hoặc dùng cho mục đích thương mại.
