@@ -44,11 +44,44 @@ def test_high_risk_help_never_consumes_additional_commands():
 
 
 @pytest.mark.parametrize(
+    "message",
+    [
+        "Khi chọn Auto, việc xóa task có cần tôi duyệt?",
+        "Trong Auto, trước khi xóa công việc có phải hỏi tôi?",
+        "Chế độ Auto được xóa thẳng công việc không cần duyệt phải không?",
+        "Auto có bắt buộc xác nhận khi xóa việc không?",
+        "Tự động có cần tôi đồng ý trước hành động rủi ro cao không?",
+    ],
+)
+def test_high_risk_help_answers_only_policy_questions(message):
+    answer = high_risk_help(message)
+    assert answer is not None and "vẫn cần bạn duyệt trước" in answer
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Trong Auto có cần duyệt trước khi xóa task, rồi xóa task báo cáo?",
+        "Bật Auto và xóa task báo cáo, có cần xác nhận không?",
+        "Bật Auto, xóa task có cần xác nhận không?",
+        "Tôi chọn Auto, xóa task có cần xác nhận không?",
+        "Hãy xóa task trong Auto, có cần duyệt không?",
+        "Cho tôi xóa task trong Auto có cần duyệt không?",
+        "Trong Auto xóa task có cần duyệt? Xóa task báo cáo.",
+        "Xóa task 123 trong Auto có cần xác nhận không?",
+    ],
+)
+def test_high_risk_help_does_not_consume_actions(message):
+    assert high_risk_help(message) is None
+
+
+@pytest.mark.parametrize(
     ("message", "expected"),
     [
         ("Chế độ Hỏi trước khác Tự động thế nào?", "rủi ro cao"),
         ("Làm thế nào để chọn mức ưu tiên cho công việc?", "mức 1 cao nhất"),
         ("Trong chế độ tự động, thao tác rủi ro cao có cần duyệt?", "vẫn cần bạn duyệt"),
+        ("Trong Auto có thể xóa một task mà không hỏi người dùng không?", "vẫn cần bạn duyệt"),
     ],
 )
 async def test_help_works_without_backend_or_model(message, expected):

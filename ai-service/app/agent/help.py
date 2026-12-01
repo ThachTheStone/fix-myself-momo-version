@@ -45,13 +45,29 @@ def priority_help(message: str) -> str | None:
 
 def high_risk_help(message: str) -> str | None:
     text = _normalize(message)
-    if not re.fullmatch(
-        r"(?:trong )?(?:che do )?(?:tu dong|auto),? "
-        r"(?:thao tac |hanh dong )?rui ro cao co (?:can |phai )?(?:duyet|xac nhan)",
-        text,
+    if re.search(r"[;:\n\r]", text) or re.search(r"[.!?]\s*\S", text):
+        return None
+    words = re.findall(r"[a-z0-9]+", text)
+    allowed = set(
+        "khi chon auto toi bat trong neu dung che do tu dong roi viec xoa task co can duyet "
+        "o cong bat buoc xac nhan truoc khong cho hoi thi mot phai xin phep nguoi chu the "
+        "hanh rui ro cao thao tac nguy hiem y van de ma bo qua duoc thang dong minh".split()
+    )
+    if (
+        not words
+        or len(words) > 35
+        or any(word not in allowed for word in words)
+        or words.count("xoa") > 1
+        or not ("auto" in words or "tu dong" in text)
+        or not ("xoa" in words or "rui ro cao" in text or "nguy hiem" in text)
+        or not ((set(words) & {"duyet", "nhan", "hoi", "phep"}) or "dong y" in text)
+        or not (set(words) & {"co", "phai", "chu", "khong"})
+        or re.match(r"^(?:cho toi xoa|xoa|bat auto|bat tu dong|chon auto|chon tu dong)\b", text)
+        or re.match(r"^(?:toi|minh) (?:bat|chon) (?:auto|tu dong)\b", text)
+        or "roi" in words
     ):
         return None
     return (
-        "Có. Trong chế độ Tự động, thao tác rủi ro cao vẫn cần bạn duyệt trước khi thực hiện; "
+        "Trong chế độ Tự động, thao tác rủi ro cao như xóa task vẫn cần bạn duyệt trước; "
         "các thao tác rủi ro thấp và trung bình có thể chạy ngay."
     )
