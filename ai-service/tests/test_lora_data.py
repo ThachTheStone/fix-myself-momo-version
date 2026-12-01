@@ -224,6 +224,26 @@ def test_training_tool_schema_matches_runtime() -> None:
     assert saved == build_p0_registry().specs()
 
 
+def test_focus_and_reschedule_data_are_separate_and_valid() -> None:
+    from datetime import datetime
+
+    from app.tools.server_tools import build_p0_registry
+
+    registry = build_p0_registry()
+    for name in ("focus", "reschedule"):
+        train = read_rows(ROOT / f"training/train-{name}.jsonl")
+        test = read_rows(ROOT / f"training/{name}-new-test.jsonl")
+        assert {row["message"] for row in train}.isdisjoint(row["message"] for row in test)
+        for row in train + test:
+            for step in row["expect"]:
+                tool = registry.get(step["tool"])
+                assert tool is not None
+                tool.args_model.model_validate(
+                    step["args"], context={"now": datetime.fromisoformat(row["now"])}
+                )
+        assert all(row.get("answer") for row in train if not row["expect"])
+
+
 def test_development_and_final_sets_partition_new_test() -> None:
     new = read_rows(ROOT / "training/new-test.jsonl")
     dev = read_rows(ROOT / "training/dev-20.jsonl")
