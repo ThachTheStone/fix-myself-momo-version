@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     small_repair_args: bool = False
     # Search for the task in code when the small model skips tools on a delete command.
     small_delete_fallback: bool = False
+    # Search instead when the small model answers a search command by creating something.
+    small_search_guard: bool = False
     small_health_interval_s: float = Field(default=30.0, gt=0)
     small_timeout_s: float = 180.0
     small_max_concurrency: int = 1

@@ -255,3 +255,13 @@ Model Ollama thật, vòng agent thật, backend giả trong bộ nhớ, thời 
 **Kiểm tra:** `pytest` 313 pass, 1 skip; `ruff check` sạch. End-to-end với V9 thật và backend giả: 6/6 cách nói yêu cầu xóa đều tạo `pending_action`; ba cách nói thử thêm bước duyệt đều duyệt được ở cả Ask và Auto; 9 kịch bản trước vẫn 9/9.
 
 **Còn lại:** khi model tự xử lý đúng (không qua dự phòng), câu trả lời đôi khi khó hiểu (vd "Bạn đã đặt lịch xóa…"). Lệnh xóa nhiều task, theo điều kiện, tham chiếu mơ hồ vẫn do model xử lý và chưa được kiểm tra. Chưa thử backend .NET/Supabase thật.
+
+## Chặn tạo nhầm khi tìm kiếm (`SMALL_SEARCH_GUARD`, 02/12/2026)
+
+**Tái hiện:** end-to-end với V9 thật và backend giả, chế độ Auto, 15 câu lệnh tìm (10 câu nhóm `unseen/search` của `holdout-v2` và 5 biến thể): 3 câu model gọi `create_task` và tạo task rác.
+
+**Cách sửa:** khi câu là lệnh tìm đơn (`app/agent/search_intent.py`) mà model nhỏ gọi `create_task` hoặc `create_reminder`, vòng agent bỏ phản hồi đó, chạy `search_tasks` qua `run_tool` và tự soạn câu trả lời. Mặc định tắt.
+
+**Kết quả khi bật:** 0/15 câu tạo task, 15/15 câu chạy `search_tasks`. `pytest` 335 pass, 1 skip; `ruff check` và `ruff format --check` sạch. 9 kịch bản end-to-end trước vẫn đạt 9/9.
+
+**Giới hạn:** các câu thử đã dùng để tái hiện lỗi, nên đây không phải đo độc lập. Câu tìm ghép, có điều kiện, số nhiều, tên chứa "và", hoặc không dấu vẫn do model xử lý. Khi model tự tìm đúng, câu trả lời vẫn do model soạn và đôi khi diễn đạt lại tên việc. Chưa thử backend và Supabase thật.

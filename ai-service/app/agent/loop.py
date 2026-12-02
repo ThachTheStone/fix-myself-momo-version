@@ -16,6 +16,7 @@ from app.agent.context import build_messages, summarize_older_turns
 from app.agent.delete_intent import delete_target
 from app.agent.help import high_risk_help, mode_help, priority_help
 from app.agent.prompt import build_system_prompt
+from app.agent.search_intent import search_target
 from app.config import Settings
 from app.llm.router import ModelRouter, RouterError, TaskKind
 from app.policy import permission
@@ -208,6 +209,93 @@ def _is_delete_without_id(name: str, raw_args: str | dict[str, Any]) -> bool:
         return True
 
 
+async def _fallback_call(
+    name: str,
+    args: dict[str, Any],
+    *,
+    registry: ToolRegistry,
+    store: InMemoryStore,
+    settings: Settings,
+    ctx: ToolContext,
+    mode: Mode,
+    now: datetime,
+    turn_messages: list[dict[str, Any]],
+) -> ToolExecutionResult:
+    """Run a tool chosen by code (through `run_tool`) and record it in the turn history."""
+    call_id = f"fallback-{uuid.uuid4()}"
+    result = await run_tool(
+        registry=registry,
+        store=store,
+        settings=settings,
+        tool_name=name,
+        raw_args=args,
+        ctx=ctx,
+        mode=mode,
+        source="chat",
+        now=now,
+    )
+    function = {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}
+    turn_messages.append(
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [{"id": call_id, "type": "function", "function": function}],
+        }
+    )
+    turn_messages.append(
+        {"role": "tool", "tool_call_id": call_id, "name": name, "content": result.for_model}
+    )
+    return result
+
+
+async def _search_fallback(
+    *,
+    target: str,
+    prior_calls: int,
+    registry: ToolRegistry,
+    store: InMemoryStore,
+    settings: Settings,
+    ctx: ToolContext,
+    mode: Mode,
+    now: datetime,
+    turn_messages: list[dict[str, Any]],
+) -> AsyncIterator[SSEEvent]:
+    """Answer a search command by searching; nothing is created."""
+    calls = prior_calls
+    try:
+        found = await _fallback_call(
+            "search_tasks",
+            {"query": target},
+            registry=registry,
+            store=store,
+            settings=settings,
+            ctx=ctx,
+            mode=mode,
+            now=now,
+            turn_messages=turn_messages,
+        )
+        for event in found.events:
+            yield event
+        tasks = json.loads(found.for_model).get("data") if found.executed_ok else None
+        if not isinstance(tasks, list):
+            reply = "Mình chưa tìm được danh sách task lúc này, bạn thử lại nhé."
+        else:
+            calls += 1
+            if not tasks:
+                reply = f"Mình đã tìm nhưng không thấy task nào khớp “{target}”."
+            else:
+                titles = "; ".join(f"“{t.get('title', '')}”" for t in tasks[:5])
+                more = f" và {len(tasks) - 5} task khác" if len(tasks) > 5 else ""
+                reply = f"Mình tìm thấy: {titles}{more}."
+    except BEError as exc:
+        yield SSEEvent(event="error", data={"code": exc.code, "message": exc.message})
+        reply = ""
+    if reply:
+        yield SSEEvent(event="text", data={"delta": reply})
+        turn_messages.append({"role": "assistant", "content": reply})
+    yield SSEEvent(event="done", data={"turnId": ctx.turn_id, "model": "small", "toolCalls": calls})
+
+
 async def _delete_fallback(
     *,
     target: str,
@@ -228,30 +316,17 @@ async def _delete_fallback(
     calls = 0
 
     async def call(name: str, args: dict[str, Any]) -> ToolExecutionResult:
-        call_id = f"fallback-{uuid.uuid4()}"
-        result = await run_tool(
+        return await _fallback_call(
+            name,
+            args,
             registry=registry,
             store=store,
             settings=settings,
-            tool_name=name,
-            raw_args=args,
             ctx=ctx,
             mode=mode,
-            source="chat",
             now=now,
+            turn_messages=turn_messages,
         )
-        function = {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}
-        turn_messages.append(
-            {
-                "role": "assistant",
-                "content": None,
-                "tool_calls": [{"id": call_id, "type": "function", "function": function}],
-            }
-        )
-        turn_messages.append(
-            {"role": "tool", "tool_call_id": call_id, "name": name, "content": result.for_model}
-        )
-        return result
 
     try:
         found = await call("search_tasks", {"query": target})
@@ -460,6 +535,30 @@ async def handle_turn(
             if large_batch and step < settings.max_tool_steps:
                 force_cloud = True
                 continue
+
+        if (
+            any(c.name in ("create_task", "create_reminder") for c in resp.tool_calls)
+            and settings.small_search_guard
+            and turn_model == "small"
+            and source == "chat"
+            and tool_attempts < settings.max_tool_steps
+            and (query := search_target(message))
+        ):
+            # The whole response is dropped: the user asked to search, not to create.
+            async for event in _search_fallback(
+                target=query,
+                prior_calls=tool_calls_count,
+                registry=registry,
+                store=store,
+                settings=settings,
+                ctx=ctx,
+                mode=mode,
+                now=current_now,
+                turn_messages=turn_messages,
+            ):
+                yield event
+            await _persist_turn_and_summary(store, user_id, conversation_id, turn_id, turn_messages)
+            return
 
         if (
             all(_is_delete_without_id(c.name, c.arguments) for c in resp.tool_calls)
