@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     small_model_base_url: str = "http://localhost:11434/v1"
     small_model_name: str = "qwen2.5:3b"
     small_recover_tool_calls: bool = False
+    # Restore literal text and explicit time/priority phrases in small-model tool args.
+    small_repair_args: bool = False
+    # Search for the task in code when the small model skips tools on a delete command.
+    small_delete_fallback: bool = False
     small_health_interval_s: float = Field(default=30.0, gt=0)
     small_timeout_s: float = 180.0
     small_max_concurrency: int = 1

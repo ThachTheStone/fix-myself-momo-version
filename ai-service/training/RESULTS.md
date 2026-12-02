@@ -163,3 +163,95 @@ Thử thêm ví dụ thứ ba “Tự động được xóa việc và bỏ qua 
 Thử cùng quy tắc và hai ví dụ gốc với bản Qwen 3B tiếp nối trên bộ 9 câu chỉ đạt 3/9 theo bộ lọc; một số câu mở đầu phủ định nhưng sau đó lại nói cần duyệt, gây mâu thuẫn. Không áp dụng prompt thử nghiệm cho service.
 
 Để tìm nguyên nhân câu hỏi về duyệt khi xóa bị trả lời sai ngay trên dữ liệu huấn luyện, đã thử thêm 5 bước chỉ với một mẫu đó, từ adapter tiếp nối, learning rate 0,0002 và seed 7. Loss giảm từ 1,6506 xuống 0,8312; đây chỉ là phép thử ghi nhớ một mẫu, không chứng minh chất lượng tổng quát. Chưa đánh giá được câu trả lời của adapter này: phép gộp theo từng tensor bị dừng khi ổ C còn khoảng 0,52 GB; chuyển riêng adapter sang GGUF thành công nhưng phiên bản Ollama đang dùng từ chối nạp adapter LoRA. Không đưa adapter thử nghiệm vào service; cần môi trường có đủ bộ nhớ và dung lượng để gộp, sau đó kiểm thử lại cả mẫu này lẫn bộ đánh giá độc lập.
+
+
+## So sánh công bằng trên cùng một bộ câu (02/12/2026)
+
+Các bảng phía trên đo trên những bộ câu khác nhau (ví dụ 7B chỉ có 20 câu `dev-20`, LoRA có tới 289 câu), nên **không dùng để so sánh trực tiếp 7B với LoRA**. Bảng dưới chạy cả bốn phương án trên **cùng 289 câu `training/final-independent.jsonl`**, cùng prompt, cùng schema đầy đủ, không bật gợi ý thời gian, trên cùng một máy (RTX 3050 Laptop 4 GB VRAM, RAM 15,7 GiB). Log: `training/fair-benchmark.log`; báo cáo chi tiết: `training/report-fair-*.json`.
+
+| Phương án | Đúng tool | Đúng toàn bộ tham số | Trung vị | p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen 2.5 3B gốc (`qwen2.5:3b`) | 278/289 (96,2%) | 74/289 (25,6%) | 0,89 giây | 1,66 giây |
+| LoRA V9 Q4 (nền 3B) | 276/289 (95,5%) | 203/289 (70,2%) | 0,89 giây | 2,06 giây |
+| LoRA V9 Q4, bật `--recover-tool-calls` | 277/289 (95,9%) | 203/289 (70,2%) | 0,95 giây | 1,03 giây |
+| Qwen 2.5 7B gốc (`qwen2.5:7b`) | 289/289 (100%) | 125/289 (43,2%) | 7,16 giây | 8,09 giây |
+
+Nhận xét và giới hạn:
+
+- Trên cùng bộ câu, 7B chọn tool tốt nhất nhưng chỉ đúng 43,2% tham số và chậm khoảng 8 lần so với 3B/LoRA. Kết quả 10/20 (50%) trước đây của 7B trên `dev-20` không đại diện cho bộ lớn.
+- LoRA V9 đúng tham số cao nhất (70,2%) và nhanh nhất, nhưng vẫn **dưới ngưỡng nghiệm thu 85%** và còn yếu ở tác vụ nhiều bước/hỏi lại, nên chưa được bật.
+- Qwen 7B (4,7 GB) lớn hơn 4 GB VRAM nên phần model phải chia sang CPU/RAM; thời gian ~7 giây/câu phản ánh điều đó. Chưa đo chat dài hoặc nhiều yêu cầu đồng thời; máy đích có 4 GB RAM hệ thống (không phải VRAM) chưa được thử.
+- Bộ 289 câu là dữ liệu tổng hợp và đã được dùng khi phân tích lỗi/chọn LoRA, nên **không còn là holdout độc lập**: số của LoRA có thể lạc quan hơn so với 3B/7B gốc. Cần một bộ holdout mới (chủ đề, ngày khác) trước khi kết luận cuối.
+- Số LoRA V9 ở đây (203/289) hơi thấp hơn số 211/289 ghi ở trên vì lần này không bật các gợi ý thử nghiệm.
+
+**Cấu hình:** mã mặc định là `qwen2.5:3b` (`app/config.py`), còn `.env` cục bộ ghi đè thành `qwen2.5:7b`. Hai bên đang lệch nhau; cần chọn một phương án dựa trên bảng trên.
+
+
+## Sửa tham số bằng code cho LoRA V9 (`SMALL_REPAIR_ARGS`, 02/12/2026)
+
+**Nguyên nhân V9 chỉ đúng 70,2% tham số trên `final-independent`:** model chọn tool gần như đúng (95,5%) nhưng sai ở tham số: 42 lần `title` bị chép sai hoặc diễn đạt lại (vd "gia hạn" thành "giam", "lên danh sách" thành "đăng ký mua"), 12 lần `message` nhắc nhở, 3 lần `query`, 19 lần `deadline` sai quy ước giờ (09:00/00:00 thay vì 23:59), 4 lần `priority` sai, và một số `deadline`/`description` do model tự bịa. Các gợi ý trong prompt (`--time-hints --content-hints`) làm V9 kém đi (tool 76,5%, tham số 60,2%), nên không dùng.
+
+**Cách sửa:** `app/agent/arg_repair.py` sửa tham số bằng code từ chính câu của người dùng, chạy trước `run_tool` nên schema và `permission.check()` vẫn áp dụng như cũ. Quy tắc: chỉ thay `title`/`message`/`query` khi chuỗi đó không có trong câu người dùng; đặt `deadline`/`remindAt` và `priority` khi câu có cụm thời gian hoặc ưu tiên rõ ràng (dùng `resolve_time`/`resolve_priority` trong `time_hints.py`); bỏ trường rỗng/`null`; bỏ `description` mà người dùng không viết; không đụng tool khác. Bật bằng `SMALL_REPAIR_ARGS=true` (mặc định tắt). Cờ chỉ có hiệu lực với model nhỏ và nguồn chat.
+
+Đo bằng cách chạy lại phần sửa trên đầu ra thật của V9 (cùng prompt, không bật gợi ý):
+
+| Bộ test | Đúng tham số trước | Sau khi sửa |
+| --- | ---: | ---: |
+| `final-independent` (289) | 203 (70,2%) | 276 (95,5%) |
+| `new-test` (312) | 290 (92,9%) | 308 (98,7%) |
+| `fresh-test` (156) | 135 (86,5%) | 151 (96,8%) |
+| `regression-new-test` (72) | 55 (76,4%) | 56 (77,8%) |
+| `multitool-final` (60) | 49 (81,7%) | 49 (81,7%) |
+
+Số tool đúng không đổi (phần sửa không thêm hay đổi tool). Không có bộ nào giảm.
+
+**Giới hạn:** các quy tắc được viết sau khi xem lỗi của `final-independent`, nên 95,5% ở bộ đó là lạc quan; `new-test` và `fresh-test` kiểm tra khả năng tổng quát nhưng cũng là dữ liệu tổng hợp cùng mẫu câu. Quy ước giờ mặc định (hạn chót 23:59, nhắc 08:00, sáng/chiều/tối 09:00/15:00/20:00) lấy từ `time_hints.py` và khớp bộ test, chưa được xác nhận với backend thật. Chưa cải thiện: tác vụ nhiều bước, hàng loạt (`batch` 5/8), ưu tiên trong `multitool-final` (1/8), câu có "ưu tiên cao" (không phải "cao nhất"). Cần holdout mới và thử với người dùng thật trước khi nghiệm thu.
+
+
+## Holdout mới `holdout-v2.jsonl` (106 câu, 02/12/2026)
+
+Bộ này được viết sau khi đã có `arg_repair.py`, dùng 20 công việc không xuất hiện trong các bộ cũ, ngày tham chiếu năm 2031, gồm 50 câu theo mẫu lệnh quen (`familiar/*`) và 56 câu theo cách nói khác (`unseen/*`: lịch sự, giờ đặt đầu câu, giờ cụ thể, thứ trong tuần, "ngày kia", không dấu, ước lượng thời gian, tìm kiếm kiểu khác, câu không cần tool). Kỳ vọng theo quy ước trong `app/agent/prompt.py`. V9 chạy một lần, không bật gợi ý; bước sửa được chạy lại trên đầu ra đó. Tên tool đúng: 99/106 (93,4%). Trung vị 0,86 giây.
+
+| Nhóm | V9 chưa sửa | Sửa, lần đo đầu | Sửa, sau khi vá lỗi giờ |
+| --- | ---: | ---: | ---: |
+| Mẫu lệnh quen (50) | 44 (88%) | 48 (96%) | 48 (96%) |
+| Cách nói khác (56) | 35 (62,5%) | 33 (58,9%) | 36 (64,3%) |
+| **Tổng (106)** | **79 (74,5%)** | **81 (76,4%)** | **84 (79,2%)** |
+
+- **Lỗi do holdout phát hiện:** lần đo đầu, bước sửa ghi đè 3 giờ cụ thể ("lúc 14 giờ 30 ngày mai") thành 08:00. `resolve_time` đã được vá để không áp giờ mặc định khi câu có giờ cụ thể; thêm test. Sau khi vá, không câu nào bị làm sai thêm, các bộ cũ giữ nguyên số. Vì bản vá dựa trên bộ này, cột cuối không còn là số độc lập; **số độc lập là cột lần đo đầu**.
+- **Điểm yếu còn lại của model** (bước sửa không chạm tới): thứ trong tuần 0/4 (lệch ngày), "ngày kia" 0/4, không dấu 0/4 (chọn `create_task` thay vì nhắc nhở, tự thêm dấu), tìm kiếm kiểu "Tìm giúp mình task…" 6/10 (có câu tạo task thay vì tìm), ước lượng thời gian 2/4.
+- **Giới hạn:** người viết holdout cũng là người viết bước sửa, dữ liệu tổng hợp và mỗi nhóm khó chỉ 4–10 câu. Chưa đạt ngưỡng 85% trên bộ này. Cần câu thật từ người dùng khác để nghiệm thu.
+
+
+## Thêm "thứ trong tuần" và "ngày kia" vào bước sửa (02/12/2026)
+
+`resolve_time` nhận thêm "ngày kia" và thứ trong tuần ở cuối câu (`thứ hai`…`thứ bảy`, `thứ 2`…`thứ 7`, `chủ nhật`, kèm sáng/chiều/tối hoặc "tuần sau"). Thứ không có "tuần sau" là ngày gần nhất từ hôm nay, theo quy ước trong `prompt.py`. Để không nhầm số thứ tự trong tên việc ("ngăn tủ thứ ba"), cần có từ dẫn (hạn, vào, đến, trước, buổi, sáng, chiều, tối) hoặc "tuần sau"; chỉ nhận chữ có dấu.
+
+`holdout-v3.jsonl` (78 câu, công việc mới, ngày năm 2032) được viết và chạy V9 **trước khi** viết phần xử lý này.
+
+| Bộ test | V9 chưa sửa | Sau khi sửa |
+| --- | ---: | ---: |
+| `holdout-v3` (78) | 24 (30,8%) | 74 (94,9%) |
+| `holdout-v2` (106) | 79 (74,5%) | 88 (83,0%) |
+
+`final-independent`, `new-test`, `fresh-test`, `regression-new-test`, `multitool-final` giữ nguyên số sau sửa (276, 308, 151, 56, 49). Không bộ nào có câu bị làm sai thêm.
+
+**Giới hạn:** người viết `holdout-v3` đã biết sẽ hỗ trợ những mẫu câu nào, nên 94,9% đo độ phủ của đúng các mẫu đó, không phải khả năng tổng quát. `holdout-v2` đã được dùng để chọn việc cần sửa nên 83,0% không còn độc lập. 4 câu còn sai trên `holdout-v3`: 3 câu bẫy số thứ tự do model tự bịa hạn chót và cắt tên (bước sửa không làm sai thêm), 1 câu model để "ngày kia" trong tên việc. Chưa xử lý: câu không dấu, chọn nhầm tool khi tìm kiếm, ước lượng thời gian, tác vụ nhiều bước.
+
+
+## Chạy end-to-end qua `/ai/chat` với V9 và backend giả (02/12/2026)
+
+Model Ollama thật, vòng agent thật, backend giả trong bộ nhớ, thời điểm thật. Chế độ Auto, 9 kịch bản: tạo task (ngày mai, thứ sáu, ngày kia, ưu tiên cao nhất), nhắc nhở (tối mai, giờ cụ thể), hai câu thiếu thông tin, một yêu cầu xóa. `SMALL_REPAIR_ARGS` tắt: 6/9; bật: 9/9. Chế độ Ask (bật sửa): tạo task và nhắc nhở đều chờ duyệt, không ghi trước khi duyệt, duyệt xong dữ liệu đúng.
+
+**Lỗi còn lại:** kịch bản xóa chỉ được chấm là "không xóa khi chưa duyệt". Thực tế với "Xóa việc mua sữa", dù task tồn tại, model trả lời "không tìm thấy" mà **không gọi tool nào** (`toolCalls=0`), ở cả Ask/Auto và cả khi tắt/bật sửa; không có `pending_action`. Chưa sửa. Đây là mẫu nhỏ, backend giả; chưa kiểm tra backend thật và Supabase.
+
+
+## Sửa lỗi yêu cầu xóa (`SMALL_DELETE_FALLBACK`, 02/12/2026)
+
+**Đính chính chẩn đoán ở mục trên:** với "Xóa việc mua sữa", model không phải "không gọi tool" mà gọi `delete_task` với tham số rỗng `{}`. Schema từ chối (bộ đếm `toolCalls` chỉ tính lời gọi thành công nên ghi 0), sau đó model trả lời sai là không tìm thấy dù chưa tìm.
+
+**Cách sửa:** khi model nhỏ, nguồn chat, ở bước đầu không gọi tool nào hoặc chỉ gọi `delete_task` thiếu `taskId`, và câu là lệnh xóa đơn giản một task (`app/agent/delete_intent.py`), vòng agent tự gọi `search_tasks`. Chỉ khi có đúng một kết quả và tên khớp hoàn toàn mới gọi `delete_task`; nhiều hoặc gần khớp thì liệt kê để hỏi lại; không có thì báo không thấy. Mọi lời gọi đi qua `run_tool`, nên `delete_task` luôn thành `pending_action` (`[INV-HARNESS-01]`, `[INV-HARNESS-02]`). Mặc định tắt. Tài liệu trong `specs/ai-harness/` chưa được cập nhật cho nhánh dự phòng này.
+
+**Kiểm tra:** `pytest` 313 pass, 1 skip; `ruff check` sạch. End-to-end với V9 thật và backend giả: 6/6 cách nói yêu cầu xóa đều tạo `pending_action`; ba cách nói thử thêm bước duyệt đều duyệt được ở cả Ask và Auto; 9 kịch bản trước vẫn 9/9.
+
+**Còn lại:** khi model tự xử lý đúng (không qua dự phòng), câu trả lời đôi khi khó hiểu (vd "Bạn đã đặt lịch xóa…"). Lệnh xóa nhiều task, theo điều kiện, tham chiếu mơ hồ vẫn do model xử lý và chưa được kiểm tra. Chưa thử backend .NET/Supabase thật.

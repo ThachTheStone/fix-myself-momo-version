@@ -11,7 +11,9 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ValidationError
 
+from app.agent.arg_repair import repair_tool_args
 from app.agent.context import build_messages, summarize_older_turns
+from app.agent.delete_intent import delete_target
 from app.agent.help import high_risk_help, mode_help, priority_help
 from app.agent.prompt import build_system_prompt
 from app.config import Settings
@@ -70,7 +72,8 @@ async def _execute_tool_and_build_events(
         "turnId": ctx.turn_id,
         "tool": tool.name,
         "summary": summary,
-        "undoable": tool.risk != "read" and tool.name != "undo_last_action"
+        "undoable": tool.risk != "read"
+        and tool.name != "undo_last_action"
         and be_res.action_id is not None,
     }
     if be_res.action_id is not None:
@@ -195,6 +198,94 @@ async def run_tool(
     )
 
 
+def _is_delete_without_id(name: str, raw_args: str | dict[str, Any]) -> bool:
+    """A `delete_task` call that names no task: the model skipped the search."""
+    if name != "delete_task":
+        return False
+    try:
+        return not _parse_raw_arguments(raw_args).get("taskId")
+    except ValueError:
+        return True
+
+
+async def _delete_fallback(
+    *,
+    target: str,
+    registry: ToolRegistry,
+    store: InMemoryStore,
+    settings: Settings,
+    ctx: ToolContext,
+    mode: Mode,
+    now: datetime,
+    turn_messages: list[dict[str, Any]],
+) -> AsyncIterator[SSEEvent]:
+    """Search first, then request deletion of a single exact match, all through `run_tool`.
+
+    `delete_task` is high risk, so `permission.check()` always turns it into a
+    `pending_action` ([INV-HARNESS-01], [INV-HARNESS-02]). Several or partial matches are
+    listed for the user to choose (05-spec edge case 2).
+    """
+    calls = 0
+
+    async def call(name: str, args: dict[str, Any]) -> ToolExecutionResult:
+        call_id = f"fallback-{uuid.uuid4()}"
+        result = await run_tool(
+            registry=registry,
+            store=store,
+            settings=settings,
+            tool_name=name,
+            raw_args=args,
+            ctx=ctx,
+            mode=mode,
+            source="chat",
+            now=now,
+        )
+        function = {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}
+        turn_messages.append(
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [{"id": call_id, "type": "function", "function": function}],
+            }
+        )
+        turn_messages.append(
+            {"role": "tool", "tool_call_id": call_id, "name": name, "content": result.for_model}
+        )
+        return result
+
+    try:
+        found = await call("search_tasks", {"query": target})
+        for event in found.events:
+            yield event
+        tasks = json.loads(found.for_model).get("data") if found.executed_ok else None
+        if not isinstance(tasks, list):
+            reply = "Mình chưa tìm được danh sách task lúc này, bạn thử lại nhé."
+        else:
+            calls += 1
+            exact = [t for t in tasks if str(t.get("title", "")).casefold() == target.casefold()]
+            if not tasks:
+                reply = f"Mình đã tìm nhưng không thấy task nào khớp “{target}”."
+            elif len(tasks) == 1 and exact:
+                deletion = await call("delete_task", {"taskId": str(exact[0]["id"])})
+                for event in deletion.events:
+                    yield event
+                if deletion.executed_ok:
+                    calls += 1
+                    reply = f"Yêu cầu xoá task “{exact[0]['title']}” đang chờ bạn duyệt."
+                else:
+                    reply = "Mình chưa tạo được yêu cầu xoá, bạn thử lại nhé."
+            else:
+                titles = "; ".join(f"“{t.get('title', '')}”" for t in tasks[:5])
+                reply = f"Mình thấy các task gần khớp: {titles}. Bạn muốn xoá task nào?"
+    except BEError as exc:
+        yield SSEEvent(event="error", data={"code": exc.code, "message": exc.message})
+        reply = ""
+    if reply:
+        yield SSEEvent(event="text", data={"delta": reply})
+        turn_messages.append({"role": "assistant", "content": reply})
+    yield SSEEvent(event="done", data={"turnId": ctx.turn_id, "model": "small", "toolCalls": calls})
+
+
 async def _persist_turn_and_summary(
     store: InMemoryStore,
     user_id: str,
@@ -294,7 +385,10 @@ async def handle_turn(
 
     if greeting:
         await _persist_turn_and_summary(
-            store, user_id, conversation_id, turn_id,
+            store,
+            user_id,
+            conversation_id,
+            turn_id,
             [{"role": "user", "content": message}, {"role": "assistant", "content": greeting}],
         )
         yield SSEEvent(event="text", data={"delta": greeting})
@@ -367,6 +461,29 @@ async def handle_turn(
                 force_cloud = True
                 continue
 
+        if (
+            all(_is_delete_without_id(c.name, c.arguments) for c in resp.tool_calls)
+            and step == 0
+            and settings.small_delete_fallback
+            and turn_model == "small"
+            and source == "chat"
+            and settings.max_tool_steps >= 2
+            and (target := delete_target(message))
+        ):
+            async for event in _delete_fallback(
+                target=target,
+                registry=registry,
+                store=store,
+                settings=settings,
+                ctx=ctx,
+                mode=mode,
+                now=current_now,
+                turn_messages=turn_messages,
+            ):
+                yield event
+            await _persist_turn_and_summary(store, user_id, conversation_id, turn_id, turn_messages)
+            return
+
         if not resp.tool_calls:
             if resp.content:
                 yield SSEEvent(event="text", data={"delta": resp.content})
@@ -430,13 +547,22 @@ async def handle_turn(
         abort_after_retries = False
         for tc in tool_calls:
             tool_attempts += 1
+            raw_tool_args = tc.arguments
+            if settings.small_repair_args and turn_model == "small" and source == "chat":
+                try:
+                    repaired = repair_tool_args(
+                        tc.name, _parse_raw_arguments(tc.arguments), message, current_now
+                    )
+                    raw_tool_args = repaired
+                except ValueError:
+                    pass  # unparsable arguments: let run_tool report the schema error
             try:
                 result = await run_tool(
                     registry=registry,
                     store=store,
                     settings=settings,
                     tool_name=tc.name,
-                    raw_args=tc.arguments,
+                    raw_args=raw_tool_args,
                     ctx=ctx,
                     mode=mode,
                     source=source,
@@ -489,8 +615,7 @@ async def handle_turn(
 
         if len(tool_calls) < len(resp.tool_calls):
             summary_text = (
-                "Đã chạm giới hạn thao tác cho một lượt. "
-                "Bạn gửi tiếp yêu cầu nếu cần làm thêm nhé."
+                "Đã chạm giới hạn thao tác cho một lượt. Bạn gửi tiếp yêu cầu nếu cần làm thêm nhé."
             )
             yield SSEEvent(event="text", data={"delta": summary_text})
             turn_messages.append({"role": "assistant", "content": summary_text})
