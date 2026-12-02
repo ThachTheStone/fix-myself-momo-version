@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel
 
 from app.docs.planner import TaskPlan
-from app.tools.be_client import BEResponse
+from app.tools.be_client import BEResponse, compute_idempotency_key
 from app.tools.registry import Tool, ToolContext, ToolRegistry
 from app.tools.schemas import (
     CompleteTaskArgs,
@@ -18,8 +18,10 @@ from app.tools.schemas import (
     GetTaskArgs,
     ListTasksArgs,
     ReprioritizeTasksArgs,
+    RescheduleTasksArgs,
     SearchTasksArgs,
     SetPriorityArgs,
+    StartFocusSessionArgs,
     UndoLastActionArgs,
     UpdateTaskArgs,
 )
@@ -256,6 +258,22 @@ async def _call_reprioritize_tasks(args: BaseModel, ctx: ToolContext) -> BERespo
     )
 
 
+async def _call_reschedule_tasks(args: BaseModel, ctx: ToolContext) -> BEResponse:
+    parsed = cast(RescheduleTasksArgs, args)
+    return await ctx.be.request(
+        "POST",
+        "/api/tasks/batch-reschedule",
+        jwt=ctx.jwt,
+        turn_id=ctx.turn_id,
+        json_body={
+            "items": [
+                {"id": item.taskId, "deadline": item.deadline.isoformat()} for item in parsed.items
+            ]
+        },
+        idempotency_key=compute_idempotency_key(ctx.turn_id, "reschedule_tasks", parsed),
+    )
+
+
 async def _call_create_reminder(args: BaseModel, ctx: ToolContext) -> BEResponse:
     parsed = cast(CreateReminderArgs, args)
     return await ctx.be.post(
@@ -264,6 +282,17 @@ async def _call_create_reminder(args: BaseModel, ctx: ToolContext) -> BEResponse
         jwt=ctx.jwt,
         turn_id=ctx.turn_id,
         tool_name="create_reminder",
+        write=True,
+    )
+
+
+async def _call_start_focus_session(args: BaseModel, ctx: ToolContext) -> BEResponse:
+    return await ctx.be.post(
+        "/api/focus-sessions",
+        args,
+        jwt=ctx.jwt,
+        turn_id=ctx.turn_id,
+        tool_name="start_focus_session",
         write=True,
     )
 
@@ -374,6 +403,23 @@ def build_p0_registry() -> ToolRegistry:
 
     registry.register(
         Tool(
+            name="reschedule_tasks",
+            description=(
+                "Dời hạn nhiều task cùng lúc theo taskId và deadline. "
+                "Chỉ dùng khi biết rõ từng task và hạn mới; hỏi lại nếu thiếu thông tin. "
+                "items phải là danh sách đối tượng, mỗi đối tượng có taskId và deadline; "
+                "không gửi items dưới dạng danh sách mã hoặc deadline ở bên ngoài items."
+            ),
+            args_model=RescheduleTasksArgs,
+            risk="medium",
+            runs_on="server",
+            call=_call_reschedule_tasks,
+            summarize=lambda r: "Đã dời hạn các task",
+        )
+    )
+
+    registry.register(
+        Tool(
             name="create_reminder",
             description=(
                 "Đặt nhắc nhở kèm thông báo trên thiết bị vào thời điểm remindAt (ISO 8601 +07:00) "
@@ -388,6 +434,22 @@ def build_p0_registry() -> ToolRegistry:
                 if isinstance(r.data, dict)
                 else "Đã đặt nhắc nhở"
             ),
+        )
+    )
+
+    registry.register(
+        Tool(
+            name="start_focus_session",
+            description=(
+                "Bắt đầu phiên tập trung trong số phút người dùng yêu cầu, có thể gắn taskId. "
+                "Ví dụ: 'tập trung 25 phút' → durationMin=25. Hỏi lại nếu thiếu thời lượng; "
+                "không dùng để tạo nhắc nhở."
+            ),
+            args_model=StartFocusSessionArgs,
+            risk="low",
+            runs_on="server_client",
+            call=_call_start_focus_session,
+            summarize=lambda r: "Đã bắt đầu phiên tập trung",
         )
     )
 

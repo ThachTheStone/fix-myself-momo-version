@@ -19,7 +19,7 @@ Khi chia việc cho worker (Haiku, Sonnet, Cline với DeepSeek) hoặc khi chí
 - Today mở sau khi người dùng đăng nhập Windows. Nếu đã bật focus tự động, lần đăng nhập đầu tiên trong ngày có thể bắt đầu một phiên. Khởi động lại cùng ngày giữ thời điểm kết thúc đã lưu.
 - Chrome chặn các trang đã chọn trong phiên focus và hiển thị việc tiếp theo. Chrome dùng phiên đã lưu khi mất kết nối với ứng dụng và gỡ chặn khi phiên hết hạn. Thay đổi thời lượng hoặc tên miền áp dụng cho phiên sau.
 - Lịch làm việc, hạn chót và trạng thái hoàn thành là các dữ liệu riêng. Khi nhập GitHub ở giai đoạn sau, trạng thái issue và trạng thái task cá nhân cũng độc lập.
-- AI chỉ thực thi thao tác đã được người dùng duyệt qua các API mà ứng dụng cho phép. Quy tắc chặn được người dùng thiết lập và chạy độc lập với AI.
+- AI thực thi qua các API được ứng dụng cho phép; chế độ Ask yêu cầu duyệt, chế độ Auto tự chạy thao tác rủi ro thấp/trung bình, còn thao tác rủi ro cao luôn yêu cầu duyệt. Quy tắc chặn được người dùng thiết lập và chạy độc lập với AI.
 
 ## Khi kết thúc
 

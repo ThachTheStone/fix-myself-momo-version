@@ -1,0 +1,105 @@
+---
+type: proposal
+title: "Đề xuất: bước bảo vệ bằng code cho model nhỏ (sửa tham số, dự phòng yêu cầu xoá)"
+id: "FSP-HARNESS-PROP-SMALL-GUARDS"
+status: draft
+tags: [spec, proposal, ai-harness, agent-loop, small-model]
+---
+
+# Đề xuất: bước bảo vệ bằng code cho model nhỏ
+
+Tệp đích `specs/ai-harness/PROPOSAL-small-model-guards.md`; luật phân vùng: [`../CLAUDE.md`](../CLAUDE.md). Soạn 2026-12-02. **Chờ 👤 duyệt**; chưa sửa tệp spec nào khác. Khi duyệt, chép các khối ở mục 2 vào tệp đích rồi xoá tệp này.
+
+> [!IMPORTANT]
+> Mục 2.3 thêm khoá cấu hình vào `05-spec.md` mục 4.4. Theo `specs/CLAUDE.md`, đổi hợp đồng ở mục 4 phải báo cả ba ban. Code đã viết trong bản làm việc cục bộ (chưa commit) trước khi báo.
+
+## 1. Vấn đề và số đo
+
+Model nhỏ đang thử là LoRA V9 (nền Qwen2.5 3B). Số đo chi tiết và giới hạn: `ai-service/training/RESULTS.md`.
+
+| Vấn đề | Bằng chứng |
+|---|---|
+| Chọn đúng tool nhưng chép sai tên việc, sai giờ mặc định, tự bịa trường | `final-independent`: đúng tool 95,5%, đúng tham số 70,2% |
+| Lệnh xoá: gọi `delete_task` với `{}`, bị schema từ chối, rồi trả lời "không tìm thấy" dù chưa tìm | End-to-end với backend giả, nhiều cách nói |
+
+## 2. Nội dung đề xuất thêm vào spec
+
+### 2.1 `03-decisions.md`
+
+**QĐ-HARNESS-020 — Sửa tham số của model nhỏ bằng code (đề xuất, 2026-12-02)**
+
+Khi `SMALL_REPAIR_ARGS` bật, lượt do model nhỏ xử lý, nguồn `chat`: trước `run_tool`, AI service sửa tham số từ chính tin nhắn `user` hiện tại. Không thêm, đổi hay bỏ tool call. Sau khi sửa, tham số vẫn qua schema (`[INV-HARNESS-07]`) và `permission.check()` (`[INV-HARNESS-01]`).
+
+| Tool | Được sửa |
+|---|---|
+| `create_task` | `title`, `deadline`, `priority`; bỏ trường rỗng/`null`; bỏ `description` người dùng không viết |
+| `create_reminder` | `message`, `remindAt`; bỏ trường rỗng/`null` |
+| `search_tasks` | `query` |
+| Mọi tool khác | Giữ nguyên |
+
+- Văn bản (`title`, `message`, `query`) chỉ bị thay khi chuỗi model đưa ra không có trong tin nhắn và tin nhắn theo mẫu lệnh đơn nhận ra được.
+- Giờ chỉ được đặt khi câu bắt đầu bằng mẫu lệnh nhận ra được và **kết thúc** bằng đúng một cụm: hôm nay, ngày mai, ngày kia, sáng/chiều/tối nay hoặc mai, thứ trong tuần (cần từ dẫn hoặc "tuần sau"). Câu có giờ cụ thể ("14 giờ 30", "14h", "14:30") không bị áp giờ mặc định. Quy ước giờ theo `QĐ-HARNESS-009`.
+- `priority` chỉ đặt cho "ưu tiên cao nhất" (1) và "ưu tiên thấp nhất" (4) ở cuối câu tạo task; nếu câu không có từ chỉ thời gian thì bỏ `deadline` model đoán.
+
+Loại bỏ: chỉ thêm gợi ý vào prompt (đo trên V9 làm giảm: đúng tool 76,5%, đúng tham số 60,2%); tiếp tục huấn luyện trước khi xử lý lỗi chép chữ (các bản sau V9 có hồi quy).
+
+**QĐ-HARNESS-021 — Dự phòng cho lệnh xoá một task (đề xuất, 2026-12-02)**
+
+Khi `SMALL_DELETE_FALLBACK` bật và đủ mọi điều kiện: model nhỏ, nguồn `chat`, bước đầu của lượt, model không gọi tool hoặc mọi lời gọi là `delete_task` thiếu `taskId`, tin nhắn là lệnh xoá đơn một task, `MAX_TOOL_STEPS` ≥ 2. Khi đó AI service bỏ câu trả lời của model và:
+
+1. Chạy `search_tasks` qua `run_tool`.
+2. Đúng một kết quả và tên khớp hoàn toàn (không phân biệt hoa thường) ⇒ `delete_task` qua `run_tool` ⇒ `pending_action` ở mọi chế độ (`[INV-HARNESS-02]`).
+3. Nhiều kết quả hoặc chỉ khớp một phần ⇒ liệt kê tối đa 5 tên và hỏi lại.
+4. Không có kết quả ⇒ báo đã tìm nhưng không thấy.
+
+Lệnh xoá nhiều task, theo điều kiện, tham chiếu mơ hồ ("việc này") hoặc xoá lời nhắc không đi nhánh này. Câu trả lời của nhánh do code soạn.
+
+Loại bỏ: gọi lại model với lời nhắc "hãy dùng tool" (không bảo đảm kết quả); để code xoá khi chỉ khớp một phần (dễ xoá nhầm).
+
+### 2.2 `05-spec.md` mục 3.1 và `modules/01-agent-loop.md`
+
+Thêm sau bước nhận kết quả model, trước `run_tool`:
+
+```python
+resp = await router.complete(msgs, tools)
+if delete_fallback_applies(resp, step, message):          # QĐ-HARNESS-021
+    yield from search_then_request_delete(message)        # mọi tool qua run_tool
+    return
+for call in resp.tool_calls:
+    args = repair(call, message, now) if repair_applies() else call.arguments   # QĐ-HARNESS-020
+    result = await run_tool(..., args)
+```
+
+Sự kiện SSE không đổi (`05-spec.md` mục 4.1).
+
+### 2.3 `05-spec.md` mục 4.4
+
+| Khoá | Kiểu | Mặc định | Ý nghĩa |
+|---|---|---|---|
+| `SMALL_REPAIR_ARGS` | bool | `false` | Bật `QĐ-HARNESS-020` |
+| `SMALL_DELETE_FALLBACK` | bool | `false` | Bật `QĐ-HARNESS-021` |
+
+### 2.4 `05-spec.md` mục 5 (ca biên)
+
+| # | Tình huống | Hành vi khi bật cờ |
+|---|---|---|
+| 17 | "Thêm việc gia hạn thẻ thư viện ngày mai", model ghi `title` "giam the thue vien" | `title` = "gia hạn thẻ thư viện", `deadline` 23:59 ngày mai |
+| 18 | "Nhắc tôi gọi mẹ lúc 14 giờ 30 ngày mai" | Giữ giờ model đưa ra; không áp 08:00 |
+| 19 | "Thêm việc dọn ngăn tủ thứ ba" | Bước sửa không đặt `deadline` từ số thứ tự |
+| 20 | "Xoá việc mua sữa", model gọi `delete_task {}`, có đúng một task "mua sữa" | `search_tasks` rồi `pending_action`; chưa xoá gì |
+| 21 | Như trên nhưng có "mua sữa" và "mua sữa chua" | Hỏi lại; không gọi `delete_task` |
+
+## 3. Kiểm chứng đề xuất (thêm vào `06-verification.md` khi duyệt)
+
+- `pytest tests/test_arg_repair.py tests/test_delete_fallback.py`.
+- Eval trên bộ câu **mới, do người không viết bước sửa soạn**; ngưỡng tổng thể giữ nguyên (90% tool, 85% tham số). Số hiện có chưa đủ: `holdout-v2` đo lần đầu 76,4%; các số cao hơn đo trên bộ đã dùng để sửa.
+- End-to-end với backend .NET và Supabase thật (hiện mới thử backend giả).
+
+## 4. Rủi ro và việc 👤 cần quyết
+
+| Câu hỏi | Ghi chú |
+|---|---|
+| Có chấp nhận code ghi đè giá trị model theo quy ước giờ không? | Quy ước khớp `prompt.py`; chưa xác nhận với người dùng thật |
+| Mẫu câu trong code là tiếng Việt có dấu, danh sách đóng | Cách nói ngoài mẫu vẫn do model xử lý |
+| Bật cờ ở bản nộp hay chỉ môi trường dev? | README ghi hạn nộp bản chính trước 20:00 ngày 02/12/2026 và không sửa bản đang chạy sau 23:59 ngày 03/12/2026 |
+| `SMALL_MODEL_NAME` dùng LoRA V9 ở đâu? | Chỉ đổi trong `.env` cục bộ; `QĐ-HARNESS-019` vẫn ghi model chưa đạt nghiệm thu |

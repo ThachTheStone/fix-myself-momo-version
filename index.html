@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f6f5ef">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:8000">
   <title>Fix Myself</title>
   <link rel="stylesheet" href="/app/styles.css">
   <script type="module" src="/app/main.js"></script>
@@ -17,6 +17,7 @@
       <a href="#tasks" class="nav-link" data-i18n="nav.tasks">Tasks</a>
       <a href="#calendar" class="nav-link" data-i18n="calendar.nav">Calendar</a>
       <a href="#review" class="nav-link" data-i18n="nav.review">Review</a>
+      <a href="#assistant" class="nav-link" data-i18n="assistant.nav">Assistant</a>
       <a href="#settings" class="nav-link" data-i18n="nav.settings">Settings</a>
     </nav>
   </header>
@@ -276,6 +277,26 @@
       <p id="calendar-help" class="muted" hidden data-i18n="calendar.readOnly">Edit blocks on your computer.</p>
       <p id="calendar-feedback" class="feedback" role="status"></p>
       <div id="calendar-scroll" class="cal-scroll"><div id="calendar-grid" class="cal-grid"></div></div>
+    </section>
+
+    <section id="assistant" class="view" aria-labelledby="assistant-title" hidden>
+      <div class="page-title"><h1 id="assistant-title" data-i18n="assistant.title">Assistant</h1></div>
+      <section class="panel">
+        <label for="assistant-mode" data-i18n="assistant.mode">Action mode</label>
+        <select id="assistant-mode">
+          <option value="ask_always" data-i18n="assistant.ask">Ask before every change</option>
+          <option value="auto" data-i18n="assistant.auto">Auto for low and medium risk</option>
+        </select>
+        <p class="muted" data-i18n="assistant.modeHelp">Delete, document trees and proactive changes always need approval.</p>
+        <p class="muted" data-i18n="assistant.localHelp">Connect the local AI service and sign in with your account to use chat.</p>
+        <div id="assistant-messages" aria-live="polite"></div>
+        <form id="assistant-form">
+          <label for="assistant-input" data-i18n="assistant.message">Message</label>
+          <textarea id="assistant-input" rows="3" required></textarea>
+          <button id="assistant-send" type="submit" class="button primary" data-i18n="assistant.send">Send</button>
+        </form>
+        <p id="assistant-feedback" class="feedback" role="status"></p>
+      </section>
     </section>
 
     <section id="review" class="view" aria-labelledby="review-title" hidden>

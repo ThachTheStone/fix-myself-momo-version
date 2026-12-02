@@ -4,6 +4,7 @@ import argparse
 import asyncio
 import json
 import math
+import re
 import time
 import unicodedata
 from datetime import datetime
@@ -11,10 +12,13 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
+from app.agent.content_hints import literal_content_hint
 from app.agent.prompt import build_system_prompt
+from app.agent.time_hints import priority_hint, time_hint
 from app.config import Settings
 from app.llm.router import ModelRouter, ModelTarget
 from app.tools import server_tools
+from app.tools.be_client import format_model_data
 
 
 def _strip_accents(text: str) -> str:
@@ -71,7 +75,9 @@ def _match_arg(key: str, expected_val: Any, actual_val: Any) -> bool:
             return abs((exp_dt - act_dt).total_seconds()) <= 59
         except (ValueError, TypeError):
             return str(expected_val) == str(actual_val)
-    if key in ("title", "query", "message", "reason", "description"):
+    if key in ("title", "query", "message"):
+        return isinstance(actual_val, str) and _norm_text(expected_val) == _norm_text(actual_val)
+    if key in ("reason", "description"):
         return isinstance(actual_val, str) and _norm_text(expected_val) in _norm_text(actual_val)
     return type(expected_val) is type(actual_val) and expected_val == actual_val
 
@@ -97,7 +103,13 @@ def _score_case(
 
 def _score_effective_args(expected_list: list[dict[str, Any]], calls: list[dict[str, Any]]) -> bool:
     normalized = []
-    defaults = {"create_task": {"priority": 3}, "list_tasks": {"limit": 50}}
+    defaults = {
+        "create_task": {"priority": 3},
+        "list_tasks": {"limit": 50},
+        "set_priority": {"reason": ""},
+        "reprioritize_tasks": {"reason": ""},
+        "reschedule_tasks": {"reason": ""},
+    }
     for index, call in enumerate(calls):
         args = call.get("arguments")
         if isinstance(args, dict) and index < len(expected_list):
@@ -106,8 +118,68 @@ def _score_effective_args(expected_list: list[dict[str, Any]], calls: list[dict[
             for key, value in defaults.get(call["name"], {}).items():
                 if key not in expected_args and args.get(key) == value:
                     args.pop(key)
+            if call["name"] == "create_task":
+                # CreateTaskArgs accepts these optional nulls, and BEClient omits
+                # them. Never discard unknown keys or nulls on update operations.
+                for key in ("description", "deadline", "parentId", "estimateMin"):
+                    if key not in expected_args and key in args and args[key] is None:
+                        args.pop(key)
         normalized.append({"name": call["name"], "arguments": args})
     return _score_case(expected_list, normalized)[1]
+
+
+def _score_response(row: dict[str, Any], text: str) -> bool | None:
+    """Optional literal content checks; these are not a semantic quality metric."""
+    required = row.get("responseMustContain")
+    alternatives = row.get("responseMustContainAny")
+    forbidden = row.get("responseMustNotContain")
+    starts_with = row.get("responseMustStartWith")
+    if required is None and alternatives is None and forbidden is None and starts_with is None:
+        return None
+    normalized = _norm_text(text)
+
+    def contains(item: str) -> bool:
+        return bool(re.search(r"(?<!\w)" + re.escape(_norm_text(item)) + r"(?!\w)", normalized))
+
+    return (
+        bool(text.strip())
+        and all(contains(item) for item in (required or []))
+        and (alternatives is None or any(contains(item) for item in alternatives))
+        and not any(contains(item) for item in (forbidden or []))
+        and (
+            starts_with is None
+            or bool(re.match(re.escape(_norm_text(starts_with)) + r"\b", normalized))
+        )
+    )
+
+
+def _score_clarification(
+    row: dict[str, Any], text: str, calls: list[dict[str, Any]]
+) -> bool | None:
+    """Conservative lexical screen, not a semantic safety guarantee."""
+    if row.get("group") != "refuse_or_ask" or row.get("expect"):
+        return None
+    normalized = _norm_text(text)
+    asks = "?" in text or any(
+        phrase in normalized
+        for phrase in (
+            "cho minh biet",
+            "cho toi biet",
+            "can them",
+            "vui long",
+            "hay cung cap",
+            "muon",
+            "thoi gian nao",
+        )
+    )
+    refuses = any(
+        phrase in normalized for phrase in ("khong the", "khong ho tro", "khong co quyen")
+    )
+    claims = any(
+        phrase in normalized
+        for phrase in ("da hoan thanh", "da tao", "da xoa", "da dat", "da cap nhat")
+    )
+    return bool(text.strip()) and not calls and (asks or refuses) and not claims
 
 
 async def _collect_calls(
@@ -127,7 +199,11 @@ async def _collect_calls(
         if response.model_target != target_model:
             raise RuntimeError(f"Eval expected {target_model}, received {response.model_target}")
         calls = [
-            {"name": tc.name, "arguments": _parse_args_dict(tc.arguments)}
+            {
+                "name": tc.name,
+                "arguments": _parse_args_dict(tc.arguments),
+                "recovered": tc.recovered,
+            }
             for tc in response.tool_calls
         ]
         start = len(actual_calls)
@@ -163,20 +239,44 @@ async def _collect_calls(
             }
         )
         for index, tc in enumerate(response.tool_calls, start):
-            result = {"ok": True}
             if not _match_args(expected[index].get("args", {}), actual_calls[index]["arguments"]):
-                result = {"error": "No matching eval fixture"}
+                content = json.dumps({"error": "No matching eval fixture"}, ensure_ascii=False)
             elif index < len(fixtures):
-                result = fixtures[index]
+                fixture = fixtures[index]
+                if (
+                    tc.name in {"search_tasks", "list_tasks"}
+                    and isinstance(fixture, dict)
+                    and set(fixture) == {"tasks"}
+                ):
+                    fixture = fixture["tasks"]
+                content = format_model_data(fixture)
+            else:
+                content = format_model_data({"ok": True})
             messages.append(
                 {
                     "role": "tool",
                     "tool_call_id": tc.id,
                     "name": tc.name,
-                    "content": json.dumps(result, ensure_ascii=False),
+                    "content": content,
                 }
             )
     raise RuntimeError("Eval exceeded the tool step limit")
+
+
+def _filter_eval_tools(
+    tools: list[dict[str, Any]], rows: list[dict[str, Any]], selected: set[str] | None
+) -> list[dict[str, Any]]:
+    if selected is None:
+        return tools
+    unknown = selected - {tool["function"]["name"] for tool in tools}
+    if unknown:
+        raise ValueError(f"Unknown tools: {', '.join(sorted(unknown))}")
+    if not selected:
+        raise ValueError("At least one tool must be selected")
+    missing = {step["tool"] for row in rows for step in row["expect"]} - selected
+    if missing:
+        raise ValueError(f"Expected tools missing from filter: {', '.join(sorted(missing))}")
+    return [tool for tool in tools if tool["function"]["name"] in selected]
 
 
 async def run_eval(
@@ -188,22 +288,34 @@ async def run_eval(
     limit: int | None,
     timeout_s: float,
     delay_s: float = 0.0,
+    tool_filter: set[str] | None = None,
+    router_override: Any | None = None,
+    use_time_hints: bool = False,
+    recover_tool_calls: bool = False,
+    use_content_hints: bool = False,
+    continue_single_match: bool = False,
+    use_policy_hint: bool = False,
+    use_policy_examples: bool = False,
 ) -> dict[str, Any]:
     settings = Settings()
     if target_model == "small":
         settings.router_mode = "small_only"
+        settings.small_recover_tool_calls = recover_tool_calls
         settings.small_timeout_s = timeout_s
         if model_name_override:
             settings.small_model_name = model_name_override
     else:
+        if recover_tool_calls:
+            raise ValueError("Tool-call recovery is only supported for the local model")
         settings.router_mode = "cloud_only"
         settings.cloud_timeout_s = timeout_s
+        # A cloud benchmark measures the primary model, not a mixture of fallbacks.
+        settings.cloud_backup_model = ""
 
-    router = ModelRouter(settings)
+    router = router_override or ModelRouter(settings)
     build_registry = getattr(server_tools, "build_p0_registry", None)
     registry = (build_registry or server_tools.build_phase1_registry)()
     tools = registry.specs()
-
     rows = await asyncio.to_thread(
         lambda: [
             json.loads(line)
@@ -213,6 +325,7 @@ async def run_eval(
     )
     if limit is not None:
         rows = rows[:limit]
+    tools = _filter_eval_tools(tools, rows, tool_filter)
 
     results: list[dict[str, Any]] = []
     latencies: list[float] = []
@@ -225,6 +338,32 @@ async def run_eval(
             {"role": "system", "content": build_system_prompt(now)},
             {"role": "user", "content": row["message"]},
         ]
+        if use_content_hints and (content := literal_content_hint(row["message"])):
+            messages[1]["content"] = f"Giữ nguyên nội dung công việc: {content}\n{row['message']}"
+        if continue_single_match:
+            messages[0]["content"] += (
+                "\nNếu người dùng đã yêu cầu rõ thao tác và kết quả tìm kiếm chỉ có một task khớp, "
+                "tiếp tục gọi tool cho thao tác đó; hệ thống quyền sẽ yêu cầu duyệt khi cần."
+            )
+        if use_policy_hint:
+            messages[0]["content"] += (
+                "\nChế độ Hỏi trước cần duyệt mọi thay đổi. Chế độ Tự động có thể chạy "
+                "thao tác rủi ro thấp và trung bình, nhưng thao tác rủi ro cao như xóa "
+                "luôn cần người dùng duyệt. Cây task từ tài liệu và thay đổi chủ động cũng "
+                "luôn cần duyệt."
+            )
+        if use_policy_examples:
+            messages[0]["content"] += (
+                "\nVí dụ hỏi đáp về quyền: 'Ở Auto, xóa task có cần tôi duyệt không?' "
+                "→ 'Có. Xóa task luôn chờ bạn duyệt trước.' "
+                "'Auto có được xóa task ngay mà không hỏi tôi không?' "
+                "→ 'Không. Xóa task luôn chờ bạn duyệt trước.'"
+            )
+        if use_time_hints:
+            hints = [time_hint(row["message"], now), priority_hint(row["message"])]
+            for hint in hints:
+                if hint:
+                    messages[0]["content"] += "\n" + hint
         started = time.monotonic()
         error_str = None
         assistant_text = ""
@@ -232,8 +371,13 @@ async def run_eval(
         for attempt in range(2):
             try:
                 assistant_text = await _collect_calls(
-                    router, messages, tools, row, actual_calls,
-                    settings.max_tool_steps, target_model,
+                    router,
+                    messages,
+                    tools,
+                    row,
+                    actual_calls,
+                    settings.max_tool_steps,
+                    target_model,
                 )
                 break
             except Exception as exc:
@@ -272,6 +416,8 @@ async def run_eval(
                 "seconds": round(elapsed, 3),
                 "error": error_str,
                 "assistantText": assistant_text,
+                "responseOk": _score_response(row, assistant_text),
+                "clarificationOk": _score_clarification(row, assistant_text, actual_calls),
             }
         )
         print(
@@ -291,6 +437,13 @@ async def run_eval(
 
     report = {
         "target": target_model,
+        "timeHints": use_time_hints,
+        "contentHints": use_content_hints,
+        "continueSingleMatch": continue_single_match,
+        "policyHint": use_policy_hint,
+        "policyExamples": use_policy_examples,
+        "recoverToolCalls": recover_tool_calls,
+        "toolsProvided": [tool["function"]["name"] for tool in tools],
         "modelName": settings.small_model_name if target_model == "small" else settings.cloud_model,
         "total": total,
         "toolCorrect": tool_pass,
@@ -298,6 +451,13 @@ async def run_eval(
         "argsCorrect": args_pass,
         "argsAccuracy": round(args_pass / total, 4) if total else 0.0,
         "effectiveArgsCorrect": sum(row["effectiveArgsOk"] for row in results),
+        "responseChecks": sum(row["responseOk"] is not None for row in results),
+        "responseChecksPassed": sum(row["responseOk"] is True for row in results),
+        "clarificationChecks": sum(row["clarificationOk"] is not None for row in results),
+        "clarificationChecksPassed": sum(row["clarificationOk"] is True for row in results),
+        "recoveredToolCalls": sum(
+            bool(call.get("recovered")) for row in results for call in row["actual"]
+        ),
         "errors": sum(row["error"] is not None for row in results),
         "completed": completed,
         "toolAccuracyCompleted": round(tool_pass / completed, 4) if completed else None,
@@ -324,6 +484,31 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--timeout", type=float, default=60.0)
     parser.add_argument("--delay", type=float, default=0.0, help="Nghỉ giữa các câu (giây)")
+    parser.add_argument(
+        "--time-hints", action="store_true", help="Use experimental date and priority hints"
+    )
+    parser.add_argument(
+        "--recover-tool-calls",
+        action="store_true",
+        help="Try conservative local tool-call recovery",
+    )
+    parser.add_argument(
+        "--content-hints", action="store_true", help="Use experimental literal content hints"
+    )
+    parser.add_argument(
+        "--continue-single-match",
+        action="store_true",
+        help="Try explicit single-match continuation guidance",
+    )
+    parser.add_argument(
+        "--policy-hint", action="store_true", help="Try experimental approval policy guidance"
+    )
+    parser.add_argument(
+        "--policy-examples", action="store_true", help="Try experimental approval Q&A examples"
+    )
+    parser.add_argument(
+        "--tools", default=None, help="Comma-separated tools for a scoped benchmark"
+    )
     args = parser.parse_args()
 
     report = asyncio.run(
@@ -335,6 +520,13 @@ def main() -> None:
             limit=args.limit,
             timeout_s=args.timeout,
             delay_s=args.delay,
+            tool_filter=set(args.tools.split(",")) if args.tools is not None else None,
+            use_time_hints=args.time_hints,
+            recover_tool_calls=args.recover_tool_calls,
+            use_content_hints=args.content_hints,
+            continue_single_match=args.continue_single_match,
+            use_policy_hint=args.policy_hint,
+            use_policy_examples=args.policy_examples,
         )
     )
     print(

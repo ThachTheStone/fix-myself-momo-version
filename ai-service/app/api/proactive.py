@@ -9,7 +9,7 @@ from fastapi import APIRouter, Header, Query, Request
 from sse_starlette.sse import EventSourceResponse
 
 from app.agent.loop import handle_turn
-from app.api.chat import _extract_bearer_token, _extract_user_id_from_jwt
+from app.api.auth import authenticate
 
 router = APIRouter(prefix="/ai/proactive", tags=["ai"])
 
@@ -35,12 +35,12 @@ async def run_proactive(
     trigger: Literal["morning_plan", "overdue", "due_soon"] = Query(),
     authorization: str | None = Header(default=None),
 ) -> EventSourceResponse:
-    jwt = _extract_bearer_token(authorization)
+    jwt, user_id = await authenticate(request, authorization)
     state = request.app.state
 
     async def events() -> AsyncIterator[dict[str, str]]:
         async for event in handle_turn(
-            user_id=_extract_user_id_from_jwt(jwt),
+            user_id=user_id,
             jwt=jwt,
             message=PROMPTS[trigger],
             conversation_id=str(uuid.uuid4()),

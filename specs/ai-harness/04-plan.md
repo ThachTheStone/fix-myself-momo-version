@@ -25,35 +25,35 @@ P1 Khung + Ollama local + hợp đồng (26/11) ➜ P2 Tool P0 + Supabase + clou
 - [x] **1.5** 40 câu eval đầu — `ai-service/eval/cases.jsonl`, `ai-service/eval/run_eval.py`
 
 ### Giai đoạn 2: Tool P0 + Supabase + cloud fallback + deploy — 27/11 (`QĐ-HARNESS-003`, `007`, `009`, `015`, `017`)
-- [x] **2.1** Đủ tool P0 nối BE thật (forward JWT, `X-Turn-Id`, `Idempotency-Key`) — `ai-service/app/tools/server_tools.py`, `ai-service/app/tools/be_client.py`
+- [ ] **2.1** Tool P0 có client theo hợp đồng (forward JWT, `X-Turn-Id`, `Idempotency-Key`); tool P1 dời hạn theo lô cũng đã nối với BE giả. Chưa tích hợp hoặc kiểm chứng hợp đồng với BE thật.
 - [x] **2.2** Schema Pydantic + validator ngày giờ + tự sửa 2 lần — `ai-service/app/tools/schemas.py`, `ai-service/app/agent/prompt.py`
-- [x] **2.3** Schema `ai` trên Supabase + role `ai_service` (chỉ schema `ai`) — `ai-service/migrations/001_ai_schema.sql`, `ai-service/app/store/`
-- [x] **2.4** Lấy key `cloud` + `cloud_backup`, bật `ROUTER_MODE=hybrid`, semaphore + fallback — `ai-service/app/llm/router.py`, `ai-service/tests/test_router.py`
+- [ ] **2.3** Schema `ai` trên Supabase + role `ai_service` (chỉ schema `ai`) — runtime đã nối `PostgresStore` và thử với PostgreSQL cục bộ; chưa xác minh kết nối và ACL trên Supabase thật.
+- [ ] **2.4** Lấy key `cloud` + `cloud_backup`, bật `ROUTER_MODE=hybrid`, semaphore + fallback — đã có router và test giả; chưa xác minh key và fallback cloud thật trong môi trường này.
 - [ ] **2.5** Deploy AI service lên server công khai, HTTPS (đã có `ai-service/Dockerfile`, `DEBUG.md`; chờ đẩy lên server công khai)
-- [x] **2.6** Đủ 80 câu eval, chạy lần 1 cho `small` và `cloud`, ghi số vào `06-verification.md` mục 2
+- [ ] **2.6** Đủ 80 câu eval, chạy lần 1 cho `small` và `cloud`, ghi số vào `06-verification.md` mục 2 — đã chạy lại 83 câu với small thử nghiệm; chưa có kết quả cloud đầy đủ hoặc model đạt cổng nghiệm thu.
 - [ ] **2.7** Trưởng nhóm gửi câu hỏi làm rõ cho BTC trước 23:59
 
 ### Giai đoạn 3: Quyền + hoàn tác + stream — 28/11 (`QĐ-HARNESS-004`, `005`, `006`, `014`)
 - [x] **3.1** Ma trận quyền + `pending_action` + approve/reject — `ai-service/app/policy/permission.py`, `ai-service/app/policy/pending.py`, `ai-service/app/api/actions.py`
-- [x] **3.2** Tool `undo_last_action`; phối hợp BE `action_log` + undo (đã nối hợp đồng + `tests/fake_be.py`, chờ kiểm với BE thật)
+- [ ] **3.2** Tool `undo_last_action`; phối hợp BE `action_log` + undo (đã nối hợp đồng + `tests/fake_be.py`, chờ kiểm với BE thật)
 - [x] **3.3** Giới hạn quota, số bước, cắt ngữ cảnh — `ai-service/app/agent/context.py`
-- [ ] **3.4** Ghép với màn chat của FE trên 1 nền tảng
+- [ ] **3.4** Ghép với màn chat của FE trên 1 nền tảng — bản xem trước web đã có chat và Ask/Auto; FE và service/backend giả đã được kiểm thử riêng, chưa xác minh luồng end-to-end với Supabase/BE thật.
 - [x] **3.5** Unit test policy — `ai-service/tests/test_permission.py`, `ai-service/tests/test_pending.py`
 
 ### Giai đoạn 4: Tài liệu, giọng nói, thông báo — 29/11 (`QĐ-HARNESS-011`, `012`)
-- [ ] **4.1** `POST /ai/documents` + planner cây task — `ai-service/app/docs/extract.py`, `ai-service/app/docs/planner.py`
+- [ ] **4.1** `POST /ai/documents` + planner cây task đã có và kiểm bằng model/backend giả; còn kiểm model cloud, duyệt và lưu trên hệ thống thật.
 - [ ] **4.2** `client_action` `schedule_notification`; hỗ trợ FE STT
-- [ ] **4.3** Tối: chạy eval `small`, áp cổng `QĐ-HARNESS-008`, ghi kết quả bằng QĐ mới trong `03-decisions.md`
+- [x] **4.3** Chạy eval `small` và ghi QĐ-HARNESS-019; cổng chọn tool đơn giản đạt nhưng model chưa đạt nghiệm thu tham số và toàn bộ bộ câu hỏi.
 - [ ] **4.4** **Mốc: P0 chạy online trên iOS, Android, Windows (+ web nếu có)**
 
 ### Giai đoạn 5: Model nhỏ lên prod — 30/11 (`QĐ-HARNESS-007`, `008`)
-- [ ] **5.1** Theo kết quả cổng: thuê GPU + Ollama/vLLM + health check (cách A), hoặc giữ `cloud_only` trên prod (cách B) — `modules/04-model-router.md` mục 6, `ai-service/app/llm/health.py`
-- [ ] **5.2** Fine-tune LoRA **chỉ khi** cổng yêu cầu; đo lại
-- [ ] **5.3** Test chịu tải: 10 lượt chat đồng thời ⇒ vượt `SMALL_MAX_CONCURRENCY` sang `cloud`, không lỗi; tắt GPU giữa lượt ⇒ vẫn trả lời
+- [ ] **5.1** Health probe định kỳ đã nối và kiểm bằng model giả; chưa kiểm triển khai thực. Theo kết quả cổng: thuê GPU + Ollama/vLLM + health check (cách A), hoặc giữ `cloud_only` trên prod (cách B) — `modules/04-model-router.md` mục 6, `ai-service/app/llm/health.py`
+- [ ] **5.2** Fine-tune LoRA theo yêu cầu người dùng; các lượt thử và bộ dữ liệu đã có, nhưng model chưa đạt nghiệm thu toàn bộ và chưa được bật sử dụng.
+- [ ] **5.3** Test giả đạt: 10 lượt đồng thời vượt `SMALL_MAX_CONCURRENCY` chuyển sang cloud; lỗi kết nối model chuyển dự phòng. Còn xác minh cloud thật và tắt GPU thật giữa lượt.
 
 ### Giai đoạn 6: Chủ động + đóng băng — 01/12 (`QĐ-HARNESS-013`)
-- [ ] **6.1** Sáng: scheduler 3 trigger + `POST /ai/proactive/run` — `ai-service/app/proactive/`
-- [ ] **6.2** `start_focus_session` + `client_action` `start_focus`
+- [ ] **6.1** Hàm chọn ba trigger và endpoint demo đã có; đã loại trạng thái task đóng/không rõ. Scheduler, lịch sử chống lặp và kênh nhận gợi ý còn phụ thuộc hợp đồng BE/FE.
+- [ ] **6.2** `start_focus_session` + `client_action` `start_focus` đã nối theo hợp đồng dự kiến và kiểm thử Ask/Auto với BE giả; còn xác nhận hợp đồng BE, thực thi trên FE và kiểm thử đầu-cuối thật. Model thử nghiệm vẫn gọi tool khi thiếu thời lượng; schema từ chối nhưng cần cải thiện câu trả lời.
 - [ ] **6.3** **18:00 đóng băng tính năng.** Tối: cả đội test chéo theo `06-verification.md` mục 3; seed 3 tài khoản demo
 
 ### Nộp — 02/12
@@ -87,3 +87,5 @@ P1 Khung + Ollama local + hợp đồng (26/11) ➜ P2 Tool P0 + Supabase + clou
 | P4 Tài liệu, giọng nói, thông báo | R3, R6, R7 | có | không | 3 | 8 giờ | chưa làm |
 | P5 Model nhỏ lên prod | R10 | không | có | 3 | 6 giờ | chưa làm |
 | P6 Chủ động + đóng băng | R8 | có | không | 3 | 6 giờ | chưa làm |
+
+Trạng thái trong bảng mở rộng trên chưa được cập nhật theo checklist chi tiết ở mục 2; dùng mục 2 để theo dõi tiến độ.

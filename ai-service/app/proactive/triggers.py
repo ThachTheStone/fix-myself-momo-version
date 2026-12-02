@@ -39,7 +39,8 @@ def select_suggestions(
     if not capacity:
         return []
 
-    open_tasks = [task for task in tasks if task.status != "done"]
+    # Only known active states qualify; closed or unknown states must not trigger reminders.
+    open_tasks = [task for task in tasks if task.status in {"todo", "open", "in_progress"}]
     suggestions: list[Suggestion] = []
     last_morning = last_sent.get(("morning_plan", None))
     if (

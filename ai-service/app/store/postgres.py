@@ -1,17 +1,39 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
-from app.store.memory import PendingActionRecord
+from app.store.memory import InMemoryStore, PendingActionRecord
 
 
-class PostgresStore:
+class PostgresStore(InMemoryStore):
     """Store Supabase Postgres chỉ dùng schema ai bằng role ai_service (QĐ-HARNESS-017)."""
 
     def __init__(self, pool: Any) -> None:
+        super().__init__()
         self._pool = pool
+
+    async def list_turn_messages_async(
+        self, user_id: str, conversation_id: str
+    ) -> list[dict[str, Any]]:
+        rows = await self._pool.fetch(
+            "SELECT turn_id, content FROM ai.messages "
+            "WHERE user_id = $1 AND conversation_id = $2 ORDER BY created_at, id",
+            user_id,
+            conversation_id,
+        )
+        return [
+            {
+                "turn_id": str(row["turn_id"]),
+                "message": (
+                    json.loads(row["content"])
+                    if isinstance(row["content"], str)
+                    else row["content"]
+                ),
+            }
+            for row in rows
+        ]
 
     async def check_and_increment_quota(
         self, user_id: str, date_str: str, limit: int
@@ -27,14 +49,14 @@ class PostgresStore:
             RETURNING messages
             """,
             user_id,
-            date_str,
+            date.fromisoformat(date_str),
             limit,
         )
         if row is None:
             current = await self._pool.fetchval(
                 "SELECT messages FROM ai.usage_daily WHERE user_id = $1 AND date = $2::date",
                 user_id,
-                date_str,
+                date.fromisoformat(date_str),
             )
             return False, int(current or limit)
         return True, int(row["messages"])
@@ -108,9 +130,9 @@ class PostgresStore:
             """
             INSERT INTO ai.pending_action (
                 id, user_id, turn_id, tool, args, risk,
-                source, preview, status, expires_at, created_at
+                source, preview, status, expires_at, created_at, conversation_id
             )
-            VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8::jsonb, $9, $10, $11)
+            VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8::jsonb, $9, $10, $11, $12)
             """,
             record.id,
             record.user_id,
@@ -123,6 +145,7 @@ class PostgresStore:
             record.status,
             record.expires_at,
             record.created_at,
+            record.conversation_id,
         )
         return record
 
@@ -153,6 +176,7 @@ class PostgresStore:
             expires_at=expires_at,
             created_at=created_at,
             retry_locked=bool(row.get("retry_locked", False)),
+            conversation_id=row["conversation_id"],
         )
 
     async def claim_approval(
@@ -183,6 +207,23 @@ class PostgresStore:
             action_id, user_id,
         )
 
+    async def read_last_write_turn(self, user_id: str, conversation_id: str) -> str | None:
+        return await self._pool.fetchval(
+            "SELECT turn_id FROM ai.last_write_turn WHERE user_id = $1 AND conversation_id = $2",
+            user_id,
+            conversation_id,
+        )
+
+    async def save_last_write_turn(self, user_id: str, conversation_id: str, turn_id: str) -> None:
+        await self._pool.execute(
+            "INSERT INTO ai.last_write_turn (user_id, conversation_id, turn_id) "
+            "VALUES ($1, $2, $3) "
+            "ON CONFLICT (user_id, conversation_id) DO UPDATE SET turn_id = EXCLUDED.turn_id",
+            user_id,
+            conversation_id,
+            turn_id,
+        )
+
     async def transition_pending_status(
         self,
         action_id: str,
@@ -211,7 +252,7 @@ class PostgresStore:
         if existing is None:
             return "NOT_FOUND", None
         if existing.status == "expired" or (
-            existing.status == "pending" and now > existing.expires_at
+            existing.status == "pending" and now >= existing.expires_at
         ):
             await self._pool.execute(
                 """

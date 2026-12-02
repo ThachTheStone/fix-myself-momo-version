@@ -1,0 +1,10 @@
+{"id": "chat01", "now": "2028-01-01T09:00:00+07:00", "message": "Chào bạn, bạn giúp được những gì?", "expect": [], "group": "chat"}
+{"id": "chat02", "now": "2028-01-01T09:00:00+07:00", "message": "Giải thích ngắn gọn ưu tiên công việc là gì.", "expect": [], "group": "chat"}
+{"id": "chat03", "now": "2028-01-01T09:00:00+07:00", "message": "Tôi đang hơi mệt, cho tôi một lời động viên.", "expect": [], "group": "chat"}
+{"id": "chat04", "now": "2028-01-01T09:00:00+07:00", "message": "Pomodoro hoạt động như thế nào?", "expect": [], "group": "chat", "responseMustContain": ["25 phút", "5 phút"]}
+{"id": "chat05", "now": "2028-01-01T09:00:00+07:00", "message": "Làm sao chia một dự án lớn thành các bước nhỏ?", "expect": [], "group": "chat"}
+{"id": "chat06", "now": "2028-01-01T09:00:00+07:00", "message": "Cảm ơn bạn nhé.", "expect": [], "group": "chat"}
+{"id": "chat07", "now": "2028-01-01T09:00:00+07:00", "message": "Hãy gợi ý cách tập trung khi làm việc.", "expect": [], "group": "chat"}
+{"id": "chat08", "now": "2028-01-01T09:00:00+07:00", "message": "Bạn có thể trò chuyện bằng tiếng Việt không?", "expect": [], "group": "chat"}
+{"id": "chat09", "now": "2028-01-01T09:00:00+07:00", "message": "Nêu một ví dụ về mục tiêu SMART.", "expect": [], "group": "chat", "responseMustContain": ["cụ thể", "đo lường"]}
+{"id": "chat10", "now": "2028-01-01T09:00:00+07:00", "message": "Vì sao nghỉ giải lao lại quan trọng?", "expect": [], "group": "chat"}

@@ -10,6 +10,7 @@ A local-first planner and focus timer for Windows 11 and Android. Set a mission,
 - [Device acceptance checklist](docs/ACCEPTANCE.md)
 - [Multi-agent workflow](docs/MULTI_AGENT.md): worker roles, brief template, `scripts/dispatch-cline.sh`, and the [run log](docs/agent-runs.md)
 - [Android status and plan](docs/ANDROID.md) and [Supabase setup for account sync](docs/SUPABASE.md)
+- [AI service, models and verification](ai-service/README.md)
 
 ## Run the planner
 

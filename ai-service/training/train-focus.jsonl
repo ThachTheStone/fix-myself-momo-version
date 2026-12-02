@@ -1,0 +1,14 @@
+{"message": "Cho mình tập trung 15 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 15}}], "group": "focus", "id": "focus_train_001", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Bắt đầu phiên focus 30 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 30}}], "group": "focus", "id": "focus_train_002", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Tôi muốn một phiên tập trung kéo dài 40 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 40}}], "group": "focus", "id": "focus_train_003", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Khởi động chế độ tập trung trong 20 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 20}}], "group": "focus", "id": "focus_train_004", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Mở một phiên focus dài 50 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 50}}], "group": "focus", "id": "focus_train_005", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Hãy bắt đầu tập trung 10 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 10}}], "group": "focus", "id": "focus_train_006", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Giúp tôi tập trung trong 60 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 60}}], "group": "focus", "id": "focus_train_007", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Bật phiên tập trung 35 phút", "expect": [{"tool": "start_focus_session", "args": {"durationMin": 35}}], "group": "focus", "id": "focus_train_008", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Tôi muốn tập trung nhưng chưa quyết định bao lâu.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn tập trung trong bao nhiêu phút?", "id": "focus_train_009", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Mở một phiên focus, chưa chọn thời lượng.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn tập trung trong bao nhiêu phút?", "id": "focus_train_010", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Khởi động tập trung giúp tôi, để sau tính số phút.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn tập trung trong bao nhiêu phút?", "id": "focus_train_011", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Bắt đầu focus, tôi chưa có thời gian cụ thể.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn tập trung trong bao nhiêu phút?", "id": "focus_train_012", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Cho tôi phiên tập trung mà chưa nói bao lâu.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn tập trung trong bao nhiêu phút?", "id": "focus_train_013", "now": "2032-03-01T08:00:00+07:00"}
+{"message": "Tôi cần tập trung, lát nữa mới chọn thời lượng.", "expect": [], "group": "refuse_or_ask", "answer": "Bạn muốn tập trung trong bao nhiêu phút?", "id": "focus_train_014", "now": "2032-03-01T08:00:00+07:00"}

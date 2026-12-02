@@ -15,6 +15,9 @@ from tests.fake_be import create_fake_be_app
 from tests.fake_llm import FakeLLM
 
 
+async def verify_test_token(token: str) -> str:
+    return "test-user"
+
 async def test_cloud_failure_falls_back_to_local() -> None:
     client = FakeLLM(
         responses=[RuntimeError("cloud"), RuntimeError("backup"), LLMResponse(content="ok")]
@@ -60,7 +63,10 @@ async def test_local_requests_wait_for_available_slot() -> None:
             return LLMResponse(content="ok")
 
     client = SlowClient()
-    router = ModelRouter(Settings(router_mode="small_only", small_queue_timeout_s=1), client=client)
+    router = ModelRouter(
+        Settings(router_mode="small_only", small_queue_timeout_s=1, small_max_concurrency=1),
+        client=client,
+    )
     results = await asyncio.gather(router.complete([], []), router.complete([], []))
 
     assert len(results) == 2
@@ -83,7 +89,7 @@ async def test_ten_requests_queue_when_clouds_fail() -> None:
             return LLMResponse(content="ok", model_target=target)
 
     client = Client()
-    settings = Settings(router_mode="hybrid", small_queue_timeout_s=2)
+    settings = Settings(router_mode="hybrid", small_queue_timeout_s=2, small_max_concurrency=1)
     router = ModelRouter(settings, client=client)
     results = await asyncio.gather(*(router.complete([], []) for _ in range(10)))
     assert len(results) == 10
@@ -104,6 +110,7 @@ async def test_greeting_uses_no_model_or_backend() -> None:
     client = FakeLLM()
     app = create_app(settings=Settings(daily_message_limit=1), llm_client=client)
     async with app.router.lifespan_context(app):
+        app.state.identity_verifier = verify_test_token
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://testserver"
         ) as api:

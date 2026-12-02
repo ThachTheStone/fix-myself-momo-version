@@ -1,3 +1,4 @@
+import { wireAssistant } from './assistant-panel.js';
 import {
   activeBlockRules, linkBlock, addToToday, applyPendingBlockChanges, applyPendingRuleChanges, cancelPendingBlockChange,
   cancelPendingRuleChange, cancelStrictExit, exitStrictHold, requestStrictExit, strictReview, STRICT_EXIT_SECONDS, tickStrict, captureTask, chromeCoverage,
@@ -38,7 +39,7 @@ import {
 
 const desktop = window.fixMyselfDesktop;
 const DEVICE_KEY = 'fix-myself:device';
-const VIEWS = ['today', 'tasks', 'task', 'calendar', 'review', 'settings'];
+const VIEWS = ['today', 'tasks', 'task', 'calendar', 'review', 'assistant', 'settings'];
 const element = (id) => document.getElementById(id);
 const preferences = element('preferences');
 const planningForm = element('planning-form');
@@ -2752,6 +2753,14 @@ async function boot() {
   wireAppLimits();
   wireSettings();
   wireCloud();
+  wireAssistant({
+    getSession: async () => {
+      if (!cloud) return null;
+      const { data } = await cloud.client.auth.getSession();
+      return data.session;
+    },
+    translate: t
+  });
   window.addEventListener('hashchange', navigate);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {

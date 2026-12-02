@@ -73,14 +73,7 @@ Tệp đích `specs/ai-harness/05-spec.md`; luật phân vùng: [`../CLAUDE.md`]
 
 ### 3.2 Kiểm quyền và `pending_action` (`QĐ-HARNESS-004`, `QĐ-HARNESS-005`)
 
-| `risk` \ chế độ | `ask_always` | `by_risk` (mặc định) | `auto` |
-|---|---|---|---|
-| `read` | chạy | chạy | chạy |
-| `low` | hỏi | chạy + Hoàn tác | chạy + Hoàn tác |
-| `medium` | hỏi | hỏi, có xem trước | chạy + Hoàn tác |
-| `high` | hỏi | hỏi | hỏi |
-
-Ngoại lệ ép "hỏi": nguồn là `proactive` (`[INV-HARNESS-03]`) · tool `create_task_tree` (`QĐ-HARNESS-012`).
+Theo QĐ-HARNESS-018, người dùng chọn Ask (`ask_always`) để duyệt mọi thao tác ghi hoặc Auto (`auto`) để tự thực thi thao tác rủi ro thấp/trung bình. Tool rủi ro cao, cây tài liệu và đề xuất chủ động luôn hỏi; tool đọc luôn chạy. `by_risk` vẫn được hỗ trợ cho dữ liệu cũ: low chạy, medium/high hỏi. App gửi lựa chọn cho mỗi lượt chat qua `autonomyMode`; khi không gửi thì dùng cài đặt backend như trước.
 
 "Hỏi" ⇒ lưu `pending_action` (mục 4.5) với `expiresAt = now + 30 phút`, phát SSE `pending_action`. `approve` ⇒ kiểm còn hạn, chưa xử lý, đúng `userId` ⇒ chạy tool với `turnId` gốc ⇒ phát `tool_done`. Chi tiết: [`modules/03-permission-undo.md`](modules/03-permission-undo.md).
 
@@ -141,7 +134,7 @@ Quy ước chung: JSON **camelCase** hai đầu; trường `null` được bỏ;
 
 | Route | Thân | Trả về |
 |---|---|---|
-| `POST /ai/chat` | `{ "message": "…", "conversationId"?: "…", "inputMode"?: "text" \| "voice" }` | `text/event-stream` (mục 4.1) |
+| `POST /ai/chat` | `{ "message": "…", "conversationId"?: "…", "inputMode"?: "text" \| "voice", "autonomyMode"?: "ask_always" \| "auto" }` | `text/event-stream` (mục 4.1) |
 | `POST /ai/actions/{id}/approve` | `{ "editedArgs"?: {…} }` | `text/event-stream` (`tool_done`, `client_action`, `done`) · 404 `PENDING_NOT_FOUND` · 410 `PENDING_EXPIRED` |
 | `POST /ai/actions/{id}/reject` | — | 204 |
 | `POST /ai/documents` | `multipart/form-data` `file` | `text/event-stream` (`text`, `pending_action`, `done`) · 413 `DOC_TOO_LARGE` · 415 `DOC_TYPE_UNSUPPORTED` |

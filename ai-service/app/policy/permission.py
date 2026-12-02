@@ -15,14 +15,10 @@ class ToolLike(Protocol):
 
 
 def check(tool: ToolLike, mode: Mode, source: Source) -> Literal["run", "ask"]:
-    """Kiểm quyền chạy tool theo ma trận chế độ × rủi ro (QĐ-HARNESS-004, [INV-HARNESS-01..03])."""
+    """Reads run; destructive actions always ask; other writes follow the selected mode."""
     if tool.risk == "read":
         return "run"
-    if source == "proactive":
-        return "ask"
-    if tool.name == "create_task_tree":
-        return "ask"
-    if tool.risk == "high":
+    if source == "proactive" or tool.name == "create_task_tree" or tool.risk == "high":
         return "ask"
     if mode == "ask_always":
         return "ask"

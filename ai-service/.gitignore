@@ -6,3 +6,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 eval/report-*.json
+training/.cache/
+training/runs/
+training/baseline-*.json
+training/report-*.json
+training/Modelfile.*

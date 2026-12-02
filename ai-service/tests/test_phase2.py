@@ -10,6 +10,7 @@ import httpx
 from app.agent.loop import handle_turn, run_tool
 from app.config import Settings
 from app.llm.router import LLMResponse, ModelRouter, ToolCallSpec
+from app.policy.pending import prepare_approval
 from app.store.memory import InMemoryStore
 from app.tools.be_client import BEClient
 from app.tools.registry import ToolContext
@@ -19,6 +20,43 @@ from tests.fake_llm import FakeLLM
 
 VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 FIXED_NOW = datetime(2026, 11, 27, 10, 0, 0, tzinfo=VN_TZ)
+
+
+async def approve_event(event, *, store, registry, settings, be_client):
+    action_id = event.data["id"]
+    record, args = await prepare_approval(
+        store=store,
+        registry=registry,
+        action_id=action_id,
+        user_id="u1",
+        edited_args=None,
+        now=FIXED_NOW,
+    )
+    ctx = ToolContext(
+        user_id="u1",
+        jwt="tok-1",
+        turn_id=record.turn_id,
+        be=be_client,
+        conversation_id=record.conversation_id,
+        last_write_turn_id=await store.read_last_write_turn("u1", record.conversation_id)
+        if record.conversation_id
+        else None,
+    )
+    result = await run_tool(
+        registry=registry,
+        store=store,
+        settings=settings,
+        tool_name=record.tool,
+        raw_args=args.model_dump(by_alias=True),
+        ctx=ctx,
+        mode="ask_always",
+        source=record.source,
+        now=FIXED_NOW,
+        approved=True,
+    )
+    if record.conversation_id and record.tool != "undo_last_action":
+        await store.save_last_write_turn("u1", record.conversation_id, record.turn_id)
+    return result.events
 
 
 async def test_delete_task_always_pending_even_in_auto_mode() -> None:
@@ -99,7 +137,8 @@ async def test_proactive_write_tool_always_pending_in_auto_mode() -> None:
 
 async def test_create_reminder_emits_tool_done_and_client_action() -> None:
     """QĐ-HARNESS-001: create_reminder phát SSE tool_done và client_action schedule_notification."""
-    be_app, _ = create_fake_be_app()
+    be_app, state = create_fake_be_app()
+    state.autonomy_modes["tok-1"] = "ask_always"
     fake_llm = FakeLLM(
         responses=[
             LLMResponse(
@@ -136,6 +175,12 @@ async def test_create_reminder_emits_tool_done_and_client_action() -> None:
                 now=FIXED_NOW,
             )
         ]
+        pending = next(e for e in events if e.event == "pending_action")
+        events.extend(
+            await approve_event(
+                pending, store=store, registry=registry, settings=settings, be_client=be_client
+            )
+        )
 
     event_names = [e.event for e in events]
     assert "tool_done" in event_names
@@ -149,7 +194,7 @@ async def test_create_reminder_emits_tool_done_and_client_action() -> None:
 async def test_p0_update_priority_complete_batch_and_undo() -> None:
     """Kiểm đủ luồng P0: update_task, set_priority, complete_task, reprioritize_tasks, undo."""
     be_state = FakeBEState()
-    be_state.autonomy_modes["tok-1"] = "auto"
+    be_state.autonomy_modes["tok-1"] = "ask_always"
     be_state.tasks["t1"] = {
         "id": "t1",
         "owner": "tok-1",
@@ -203,7 +248,7 @@ async def test_p0_update_priority_complete_batch_and_undo() -> None:
 
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as http_client:
         be_client = BEClient(http_client, base_url="http://fake-be")
-        _ = [
+        events = [
             ev
             async for ev in handle_turn(
                 user_id="u1",
@@ -218,6 +263,12 @@ async def test_p0_update_priority_complete_batch_and_undo() -> None:
                 now=FIXED_NOW,
             )
         ]
+        assert be_state.tasks["t1"]["title"] == "Viết spec"
+        for event in events:
+            if event.event == "pending_action":
+                await approve_event(
+                    event, store=store, registry=registry, settings=settings, be_client=be_client
+                )
         assert be_state.tasks["t1"]["title"] == "Viết spec v2"
         assert be_state.tasks["t1"]["priority"] == 1
         assert be_state.tasks["t2"]["priority"] == 2
@@ -238,6 +289,12 @@ async def test_p0_update_priority_complete_batch_and_undo() -> None:
                 now=FIXED_NOW,
             )
         ]
+        undo_pending = next(e for e in events_undo if e.event == "pending_action")
+        events_undo.extend(
+            await approve_event(
+                undo_pending, store=store, registry=registry, settings=settings, be_client=be_client
+            )
+        )
 
     assert any(e.event == "tool_done" and e.data["tool"] == "undo_last_action" for e in events_undo)
     assert be_state.tasks["t1"]["title"] == "Viết spec"

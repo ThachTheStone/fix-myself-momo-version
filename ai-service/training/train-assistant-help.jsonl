@@ -1,0 +1,8 @@
+{"message": "Bạn hỗ trợ những chức năng gì?", "answer": "Mình giúp thêm, tìm, cập nhật công việc và đặt nhắc nhở.", "id": "assistant_train_001", "now": "2038-04-12T09:00:00+07:00", "expect": [], "group": "chat"}
+{"message": "Tôi có thể nhờ bạn làm gì?", "answer": "Bạn có thể nhờ mình quản lý công việc, xem lịch và nhắc việc.", "id": "assistant_train_002", "now": "2038-04-12T09:00:00+07:00", "expect": [], "group": "chat"}
+{"message": "Hướng dẫn mình tạo task nhé", "answer": "Hãy nói thêm công việc kèm tên; bạn có thể thêm hạn và ưu tiên.", "id": "assistant_train_003", "now": "2038-04-12T09:00:00+07:00", "expect": [], "group": "chat"}
+{"message": "Chỉ tôi cách ghi một việc mới", "answer": "Bạn nói ‘thêm công việc’ và tên việc; hạn chót là tùy chọn.", "id": "assistant_train_004", "now": "2038-04-12T09:00:00+07:00", "expect": [], "group": "chat"}
+{"message": "Mức ưu tiên 1 đến 4 nghĩa là sao?", "answer": "Mức 1 cao nhất, mức 4 thấp nhất; chọn theo mức quan trọng.", "id": "assistant_train_005", "now": "2038-04-12T09:00:00+07:00", "expect": [], "group": "chat"}
+{"message": "Số ưu tiên nào là cao nhất?", "answer": "Mức 1 cao nhất; mức 4 thấp nhất. Bạn chọn theo mức quan trọng.", "id": "assistant_train_006", "now": "2038-04-12T09:00:00+07:00", "expect": [], "group": "chat"}
+{"message": "Làm sao chia việc to thành việc nhỏ?", "answer": "Xác định kết quả, chia thành các bước nhỏ và sắp thứ tự thực hiện.", "id": "assistant_train_007", "now": "2038-04-12T09:00:00+07:00", "expect": [], "group": "chat"}
+{"message": "Tự động có cần duyệt việc nguy hiểm không?", "answer": "Có. Thao tác rủi ro cao vẫn cần bạn duyệt trong chế độ Tự động.", "id": "assistant_train_008", "now": "2038-04-12T09:00:00+07:00", "expect": [], "group": "chat"}

@@ -9,6 +9,9 @@ from app.main import create_app
 from tests.fake_llm import FakeLLM
 
 
+async def verify_test_token(token: str) -> str:
+    return "test-user"
+
 def frames(body: str) -> list[tuple[str, dict]]:
     events = []
     event = ""
@@ -34,6 +37,7 @@ async def test_upload_preview_and_edited_approval() -> None:
             settings=Settings(router_mode="cloud_only"), llm_client=model, http_client=be
         )
         async with app.router.lifespan_context(app):
+            app.state.identity_verifier = verify_test_token
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as api:
@@ -77,6 +81,7 @@ async def test_upload_rejects_invalid_file_before_model() -> None:
     model = FakeLLM()
     app = create_app(settings=Settings(), llm_client=model)
     async with app.router.lifespan_context(app):
+        app.state.identity_verifier = verify_test_token
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as api:
@@ -113,6 +118,7 @@ async def test_approval_timeout_retries_same_content_and_key() -> None:
             settings=Settings(router_mode="cloud_only"), llm_client=model, http_client=be
         )
         async with app.router.lifespan_context(app):
+            app.state.identity_verifier = verify_test_token
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as api:
@@ -157,6 +163,7 @@ async def test_concurrent_approval_runs_once() -> None:
             settings=Settings(router_mode="cloud_only"), llm_client=model, http_client=be
         )
         async with app.router.lifespan_context(app):
+            app.state.identity_verifier = verify_test_token
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as api:

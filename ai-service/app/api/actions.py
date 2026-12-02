@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
 from app.agent.loop import run_tool
-from app.api.chat import _extract_bearer_token, _extract_user_id_from_jwt
+from app.api.auth import authenticate
 from app.policy.pending import PendingActionError, prepare_approval, reject_pending_action
 from app.tools.be_client import BEError
 from app.tools.registry import ToolContext
@@ -35,8 +35,7 @@ async def approve_action(
     authorization: str | None = Header(default=None),
 ) -> EventSourceResponse:
     """Duyệt một pending_action còn hạn và thực thi qua vòng lặp agent ([INV-HARNESS-01])."""
-    jwt = _extract_bearer_token(authorization)
-    user_id = _extract_user_id_from_jwt(jwt)
+    jwt, user_id = await authenticate(request, authorization)
     state = request.app.state
     now = getattr(state, "clock_now", None)
     current_now = now() if callable(now) else datetime.now(VN_TZ)
@@ -61,7 +60,12 @@ async def approve_action(
         jwt=jwt,
         turn_id=record.turn_id,
         be=state.be_client,
-        last_write_turn_id=state.store.get_last_write_turn_id(user_id, record.turn_id),
+        last_write_turn_id=(
+            await state.store.read_last_write_turn(user_id, record.conversation_id)
+            if record.conversation_id
+            else None
+        ),
+        conversation_id=record.conversation_id,
     )
 
     async def execute():
@@ -80,6 +84,12 @@ async def approve_action(
             )
             if result.schema_error:
                 raise ValueError("Tham số thao tác không hợp lệ")
+            if (record.conversation_id and record.tool != "undo_last_action"
+                    and any(ev.event == "tool_done" and ev.data.get("undoable")
+                            for ev in result.events)):
+                await state.store.save_last_write_turn(
+                    user_id, record.conversation_id, record.turn_id
+                )
             return result
         except BaseException:
             await state.store.reopen_approval(action_id, user_id)
@@ -120,8 +130,7 @@ async def reject_action(
     authorization: str | None = Header(default=None),
 ) -> Response:
     """Từ chối một pending_action và trả về 204 No Content (QĐ-HARNESS-005)."""
-    jwt = _extract_bearer_token(authorization)
-    user_id = _extract_user_id_from_jwt(jwt)
+    _, user_id = await authenticate(request, authorization)
     state = request.app.state
     now = getattr(state, "clock_now", None)
     current_now = now() if callable(now) else datetime.now(VN_TZ)

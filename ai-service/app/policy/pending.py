@@ -61,6 +61,12 @@ def build_action_preview(
         ]
         return {"kind": "diff", "items": diff_items}
 
+    if tool_name == "start_focus_session":
+        item = {"label": f"Tập trung {args_dict['durationMin']} phút"}
+        if args_dict.get("taskId"):
+            item["taskId"] = args_dict["taskId"]
+        return {"kind": "list", "items": [item]}
+
     if tool_name == "create_task_tree":
         root = args_dict.get("root", args_dict)
         return {"kind": "tree", "items": [root]}
@@ -89,7 +95,7 @@ async def prepare_approval(
         raise PendingActionError(410, "PENDING_EXPIRED", "Yêu cầu duyệt đã hết hạn")
     if existing.status != "pending":
         raise PendingActionError(404, "PENDING_NOT_FOUND", "Yêu cầu đã được xử lý trước đó")
-    if current_now > existing.expires_at:
+    if current_now >= existing.expires_at:
         await store.transition_pending_status(action_id, user_id, "expired", current_now)
         raise PendingActionError(410, "PENDING_EXPIRED", "Yêu cầu duyệt đã hết hạn")
 
@@ -110,9 +116,7 @@ async def prepare_approval(
             409, "RETRY_ARGS_LOCKED", "Thử lại cần giữ nguyên nội dung đã duyệt trước đó."
         )
 
-    status, record = await store.claim_approval(
-        action_id, user_id, normalized_args, current_now
-    )
+    status, record = await store.claim_approval(action_id, user_id, normalized_args, current_now)
     if status == "EXPIRED":
         raise PendingActionError(410, "PENDING_EXPIRED", "Yêu cầu duyệt đã hết hạn")
     if status != "OK" or record is None:

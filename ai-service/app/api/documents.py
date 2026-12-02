@@ -11,7 +11,7 @@ from fastapi import APIRouter, File, Header, HTTPException, Request, UploadFile
 from sse_starlette.sse import EventSourceResponse
 
 from app.agent.loop import run_tool
-from app.api.chat import _extract_bearer_token, _extract_user_id_from_jwt
+from app.api.auth import authenticate
 from app.docs.extract import MAX_DOCUMENT_BYTES, DocumentError, extract_document
 from app.docs.planner import PlannerError, plan_document
 from app.llm.router import RouterError
@@ -27,7 +27,7 @@ async def upload_document(
     file: UploadFile = File(),
     authorization: str | None = Header(default=None),
 ) -> EventSourceResponse:
-    jwt = _extract_bearer_token(authorization)
+    jwt, user_id = await authenticate(request, authorization)
     try:
         content = await file.read(MAX_DOCUMENT_BYTES + 1)
     finally:
@@ -40,7 +40,6 @@ async def upload_document(
         ) from exc
 
     turn_id = str(uuid.uuid4())
-    user_id = _extract_user_id_from_jwt(jwt)
     state = request.app.state
 
     async def events() -> AsyncIterator[dict[str, str]]:

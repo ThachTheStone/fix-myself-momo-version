@@ -30,19 +30,23 @@ def build_calendar_table(now: datetime, days: int = 14) -> str:
     """Sinh bảng đối chiếu 14 ngày tới rõ ngày gần nhất vs tuần sau (QĐ-HARNESS-009)."""
     local_now = now.astimezone(VN_TZ) if now.tzinfo else now.replace(tzinfo=VN_TZ)
     entries: list[str] = []
+    next_week = local_now.date() + timedelta(days=7 - local_now.weekday())
     for offset in range(days):
         day = local_now.date() + timedelta(days=offset)
         label = _WEEKDAY_LABELS[day.weekday()]
         short = _SHORT_WEEKDAY[day.weekday()]
+        names: list[str] = []
         if offset == 0:
-            prefix = f"Hôm nay ({label}/{short})"
+            names.append(f"Hôm nay ({label}/{short})")
         elif offset == 1:
-            prefix = f"Ngày mai ({label}/{short})"
-        elif offset < 7:
-            prefix = f"{label} gần nhất ({short})"
-        else:
-            prefix = f"{label} tuần tới ({short})"
-        entries.append(f"{prefix} = {day.isoformat()}")
+            names.append(f"Ngày mai ({label}/{short})")
+        if offset < 7:
+            names.append(f"{label} gần nhất ({short})")
+        if next_week <= day < next_week + timedelta(days=7):
+            names.append(f"{label} tuần sau ({short})")
+        if not names:
+            names.append(f"{label} tuần kế tiếp ({short})")
+        entries.append(f"{' / '.join(names)} = {day.isoformat()}")
     return ", ".join(entries)
 
 
@@ -58,7 +62,7 @@ def build_system_prompt(now: datetime) -> str:
         "Quy ước giờ mặc định khi người dùng nói buổi/ngày: "
         "không nêu giờ → 23:59; nhắc nhở → 08:00; sáng → 09:00; chiều → 15:00; tối → 20:00.\n"
         "Khi người dùng nêu thứ trong tuần (vd 'thứ 6', 't7', 'cn này'), chọn ngày gần nhất "
-        "từ hôm nay; chỉ chọn ngày tuần tiếp theo khi có 'tuần sau' hoặc ngày đó đã qua.\n"
+        "từ hôm nay. 'Tuần sau' là tuần lịch từ thứ hai đến chủ nhật sau tuần hiện tại.\n"
         "Ưu tiên: 1 = cao nhất, 4 = thấp nhất, mặc định 3.\n"
         "Luôn dùng tool để thao tác; không bao giờ nói đã làm khi chưa gọi tool.\n"
         "Giữ đúng tên công việc người dùng nêu (kể cả câu tiếng Việt không dấu), "

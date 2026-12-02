@@ -21,6 +21,7 @@ class ToolContext:
     turn_id: str
     be: BEClient
     last_write_turn_id: str | None = None
+    conversation_id: str | None = None
 
 
 @dataclass
