@@ -189,7 +189,10 @@ class PostgresStore(InMemoryStore):
               AND (NOT retry_locked OR args = $3::jsonb)
             RETURNING id
             """,
-            action_id, user_id, json.dumps(args, ensure_ascii=False), now,
+            action_id,
+            user_id,
+            json.dumps(args, ensure_ascii=False),
+            now,
         )
         if row is not None:
             return "OK", await self.get_pending_action(action_id, user_id)
@@ -204,7 +207,8 @@ class PostgresStore(InMemoryStore):
             UPDATE ai.pending_action SET status = 'pending', retry_locked = true
             WHERE id = $1 AND user_id = $2 AND status = 'approved'
             """,
-            action_id, user_id,
+            action_id,
+            user_id,
         )
 
     async def read_last_write_turn(self, user_id: str, conversation_id: str) -> str | None:

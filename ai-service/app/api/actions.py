@@ -84,9 +84,11 @@ async def approve_action(
             )
             if result.schema_error:
                 raise ValueError("Tham số thao tác không hợp lệ")
-            if (record.conversation_id and record.tool != "undo_last_action"
-                    and any(ev.event == "tool_done" and ev.data.get("undoable")
-                            for ev in result.events)):
+            if (
+                record.conversation_id
+                and record.tool != "undo_last_action"
+                and any(ev.event == "tool_done" and ev.data.get("undoable") for ev in result.events)
+            ):
                 await state.store.save_last_write_turn(
                     user_id, record.conversation_id, record.turn_id
                 )

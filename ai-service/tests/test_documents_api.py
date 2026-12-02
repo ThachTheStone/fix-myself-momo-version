@@ -12,6 +12,7 @@ from tests.fake_llm import FakeLLM
 async def verify_test_token(token: str) -> str:
     return "test-user"
 
+
 def frames(body: str) -> list[tuple[str, dict]]:
     events = []
     event = ""
@@ -42,7 +43,8 @@ async def test_upload_preview_and_edited_approval() -> None:
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as api:
                 response = await api.post(
-                    "/ai/documents", files={"file": ("plan.md", "Nội dung", "text/markdown")},
+                    "/ai/documents",
+                    files={"file": ("plan.md", "Nội dung", "text/markdown")},
                     headers={"Authorization": "Bearer test-token"},
                 )
                 assert response.status_code == 200
@@ -86,11 +88,13 @@ async def test_upload_rejects_invalid_file_before_model() -> None:
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as api:
             response = await api.post(
-                "/ai/documents", files={"file": ("plan.docx", b"data")},
+                "/ai/documents",
+                files={"file": ("plan.docx", b"data")},
                 headers={"Authorization": "Bearer test-token"},
             )
             oversized = await api.post(
-                "/ai/documents", files={"file": ("plan.txt", b"x" * (2 * 1024 * 1024 + 1))},
+                "/ai/documents",
+                files={"file": ("plan.txt", b"x" * (2 * 1024 * 1024 + 1))},
                 headers={"Authorization": "Bearer test-token"},
             )
     assert response.status_code == 415

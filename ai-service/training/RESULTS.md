@@ -255,3 +255,37 @@ Model Ollama thật, vòng agent thật, backend giả trong bộ nhớ, thời 
 **Kiểm tra:** `pytest` 313 pass, 1 skip; `ruff check` sạch. End-to-end với V9 thật và backend giả: 6/6 cách nói yêu cầu xóa đều tạo `pending_action`; ba cách nói thử thêm bước duyệt đều duyệt được ở cả Ask và Auto; 9 kịch bản trước vẫn 9/9.
 
 **Còn lại:** khi model tự xử lý đúng (không qua dự phòng), câu trả lời đôi khi khó hiểu (vd "Bạn đã đặt lịch xóa…"). Lệnh xóa nhiều task, theo điều kiện, tham chiếu mơ hồ vẫn do model xử lý và chưa được kiểm tra. Chưa thử backend .NET/Supabase thật.
+
+## Chặn tạo nhầm khi tìm kiếm (`SMALL_SEARCH_GUARD`, 02/12/2026)
+
+**Tái hiện:** end-to-end với V9 thật và backend giả, chế độ Auto, 15 câu lệnh tìm (10 câu nhóm `unseen/search` của `holdout-v2` và 5 biến thể): 3 câu model gọi `create_task` và tạo task rác.
+
+**Cách sửa:** khi câu là lệnh tìm đơn (`app/agent/search_intent.py`) mà model nhỏ gọi `create_task` hoặc `create_reminder`, vòng agent bỏ phản hồi đó, chạy `search_tasks` qua `run_tool` và tự soạn câu trả lời. Mặc định tắt.
+
+**Kết quả khi bật:** 0/15 câu tạo task, 15/15 câu chạy `search_tasks`. `pytest` 335 pass, 1 skip; `ruff check` và `ruff format --check` sạch. 9 kịch bản end-to-end trước vẫn đạt 9/9.
+
+**Giới hạn:** các câu thử đã dùng để tái hiện lỗi, nên đây không phải đo độc lập. Câu tìm ghép, có điều kiện, số nhiều, tên chứa "và", hoặc không dấu vẫn do model xử lý. Khi model tự tìm đúng, câu trả lời vẫn do model soạn và đôi khi diễn đạt lại tên việc. Chưa thử backend và Supabase thật.
+
+## Lệnh hiểu trọn vẹn do code thực hiện (`SMALL_COMMAND_PARSER`, 02/12/2026)
+
+`app/agent/command_parser.py` phân tích câu lệnh có dấu; chỉ khi hiểu toàn bộ tin nhắn thì code thay phản hồi của model (tạo, nhắc, tìm, xóa, tối đa 5 lệnh một tin, mẫu "nếu chỉ có một kết quả thì…", quá 5 thì hướng dẫn tự làm). Phần còn lại vẫn do model cùng các bước sửa trước. **Đây là cải thiện bằng luật code, trọng số model không đổi.** Mặc định tắt.
+
+`holdout-v4.jsonl` (79 câu, ngày năm 2033) được viết và chạy V9 **trước khi** viết bộ phân tích; một tên việc ("lau quạt trần") trùng dữ liệu cũ.
+
+Đúng tham số, chạy lại trên đầu ra thật đã lưu của V9 (cột cuối: bật cả sửa tham số và bộ phân tích):
+
+| Bộ test | V9 chưa sửa | Chỉ sửa tham số | Thêm bộ phân tích |
+| --- | ---: | ---: | ---: |
+| `holdout-v4` (79) | 39 (49,4%) | 41 (51,9%) | 71 (89,9%) |
+| `eval/cases.jsonl` (89) | 45 (50,6%) | 48 (53,9%) | 63 (70,8%) |
+| `eval/cases.jsonl`, chỉ câu có dấu (72) | 38 (52,8%) | | 55 (76,4%) |
+| `holdout-v2` (106) | 79 (74,5%) | 88 (83,0%) | 95 (89,6%) |
+| `holdout-v3` (78) | 24 (30,8%) | 74 (94,9%) | 78 (100%) |
+| `multistep-new-test` (16) | 1 (6,2%) | 1 | 16 (100%) |
+| `multitool-final` (60) | 49 (81,7%) | 49 | 50 (83,3%) |
+
+Không bộ nào trong lượt chạy lại có câu đang đúng bị làm sai thêm. Số `eval/cases.jsonl` lấy từ đầu ra V9 đã lưu từ trước, không chạy lại model.
+
+**End-to-end** (V9 thật, backend giả, Auto): 11/11 kịch bản mới (ưu tiên, số thứ tự, 2–3 bước, danh sách, quá 5 việc, điều kiện, xóa chờ duyệt); Ask với 2 bước tạo 2 `pending_action` và duyệt được; 9 kịch bản cũ 9/9; 0/15 câu tìm tạo task. `pytest` 393 pass, 1 skip; `ruff check` và `ruff format --check` sạch.
+
+**Giới hạn:** người viết bộ phân tích cũng viết `holdout-v2/v3/v4`, và các mẫu nhiều bước được viết sau khi xem `multistep-new-test`, nên các số cao đo độ phủ của mẫu đã biết, không phải khả năng tổng quát. Con số đầu tiên trên `holdout-v4` là 73 (92,4%), giảm còn 71 sau khi siết luật thứ trong tuần. Bộ `eval/cases.jsonl` chưa đạt 85% tham số. Còn yếu: thao tác hàng loạt theo mã, cây công việc, xem lịch, đổi/hoàn thành theo tên mà không có mẫu điều kiện, cách nói tự do, không dấu. Chưa thử backend và Supabase thật.

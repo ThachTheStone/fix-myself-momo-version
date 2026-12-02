@@ -1,4 +1,5 @@
 """Check compact training arrays preserve the original tokens and masked labels."""
+
 import json
 import os
 from array import array
