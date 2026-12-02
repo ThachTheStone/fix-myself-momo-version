@@ -11,7 +11,7 @@ tags: [spec, proposal, ai-harness, agent-loop, small-model]
 Tệp đích `specs/ai-harness/PROPOSAL-small-model-guards.md`; luật phân vùng: [`../CLAUDE.md`](../CLAUDE.md). Soạn 2026-12-02. **Chờ 👤 duyệt**; chưa sửa tệp spec nào khác. Khi duyệt, chép các khối ở mục 2 vào tệp đích rồi xoá tệp này.
 
 > [!IMPORTANT]
-> Mục 2.3 thêm khoá cấu hình vào `05-spec.md` mục 4.4. Theo `specs/CLAUDE.md`, đổi hợp đồng ở mục 4 phải báo cả ba ban. Code của `QĐ-HARNESS-020`/`021` đã được commit (`e1f97b9`) và merge trước khi báo; code của `QĐ-HARNESS-022` mới ở bản làm việc cục bộ.
+> Mục 2.3 thêm khoá cấu hình vào `05-spec.md` mục 4.4. Theo `specs/CLAUDE.md`, đổi hợp đồng ở mục 4 phải báo cả ba ban. Code của `QĐ-HARNESS-020`/`021` đã được commit (`e1f97b9`) và merge trước khi báo; code của `QĐ-HARNESS-022` đã push lên nhánh `huu-hoang`; code của `QĐ-HARNESS-023` mới ở bản làm việc cục bộ.
 
 ## 1. Vấn đề và số đo
 
@@ -65,12 +65,30 @@ Lệnh ghép, có điều kiện, số nhiều hoặc tham chiếu mơ hồ khô
 
 Loại bỏ: chặn rồi chỉ hỏi lại (người dùng phải gõ lại yêu cầu đã rõ).
 
+**QĐ-HARNESS-023 — Lệnh hiểu trọn vẹn do code thực hiện (đề xuất, 2026-12-02)**
+
+Khi `SMALL_COMMAND_PARSER` bật: model nhỏ, nguồn `chat`, bước đầu, và `app/agent/command_parser.py` hiểu **toàn bộ** tin nhắn. Khi đó AI service bỏ phản hồi của model, tự tạo tool call, chạy từng cái qua `run_tool` và trả lời bằng câu do code soạn. Khác `QĐ-HARNESS-020`: code **chọn** tool.
+
+- Một lệnh: tạo task, tạo nhắc nhở, tìm, xoá một task.
+- Nhiều lệnh (tối đa 5): nối bằng dấu `;` `,` `.` hoặc "rồi", "sau đó", "đồng thời", "và" trước một động từ lệnh; hoặc danh sách "Thêm N việc: a, b, c".
+- "Tìm task X, nếu chỉ có một kết quả thì …": hoàn thành, đổi ưu tiên, đặt nhắc nhở, dời hạn, đổi tên, xoá. Chỉ làm khi tìm được đúng một kết quả.
+- Trên 5 thao tác, hoặc vượt `MAX_TOOL_STEPS`: không chạy gì, hướng dẫn người dùng tự thêm trong ứng dụng hoặc chia nhỏ.
+- Bất kỳ phần nào không chắc (thời gian đã qua, giờ 1–6 không rõ buổi, thứ đứng trơ bằng chữ, điều kiện khác, tham chiếu "đó/này", mã task, câu hỏi, không dấu) ⇒ giữ nguyên luồng model.
+- Quy ước thêm: "ưu tiên cao" = 1 (theo `eval/cases.jsonl` c27), "ưu tiên thấp" = 4 (giả định, cần 👤 xác nhận), "Việc gấp:" = 1.
+
+Quyền không đổi: `[INV-HARNESS-01]`, `[INV-HARNESS-02]`; ở chế độ Ask mỗi thao tác ghi tạo một `pending_action`.
+
+Loại bỏ: huấn luyện thêm LoRA trong ngày (chưa kịp đo hồi quy); để model xử lý nhiều bước (V9 đúng 1/16 trên `multistep-new-test`).
+
 ### 2.2 `05-spec.md` mục 3.1 và `modules/01-agent-loop.md`
 
 Thêm sau bước nhận kết quả model, trước `run_tool`:
 
 ```python
 resp = await router.complete(msgs, tools)
+if command_parser_applies() and (plan := parse_plan(message, now)):  # QĐ-HARNESS-023
+    yield from run_plan(plan)
+    return
 if search_guard_applies(resp, message):                  # QĐ-HARNESS-022
     yield from search_only(message)
     return
@@ -91,6 +109,7 @@ Sự kiện SSE không đổi (`05-spec.md` mục 4.1).
 | `SMALL_REPAIR_ARGS` | bool | `false` | Bật `QĐ-HARNESS-020` |
 | `SMALL_DELETE_FALLBACK` | bool | `false` | Bật `QĐ-HARNESS-021` |
 | `SMALL_SEARCH_GUARD` | bool | `false` | Bật `QĐ-HARNESS-022` |
+| `SMALL_COMMAND_PARSER` | bool | `false` | Bật `QĐ-HARNESS-023` |
 
 ### 2.4 `05-spec.md` mục 5 (ca biên)
 
@@ -102,10 +121,13 @@ Sự kiện SSE không đổi (`05-spec.md` mục 4.1).
 | 20 | "Xoá việc mua sữa", model gọi `delete_task {}`, có đúng một task "mua sữa" | `search_tasks` rồi `pending_action`; chưa xoá gì |
 | 21 | Như trên nhưng có "mua sữa" và "mua sữa chua" | Hỏi lại; không gọi `delete_task` |
 | 22 | "Tìm giúp mình task mua sữa với", model gọi `create_task` | Chỉ `search_tasks`; không tạo gì, không có `pending_action` |
+| 23 | "Thêm 3 việc: a, b, c" | Ba `create_task`; Ask ⇒ ba `pending_action` |
+| 24 | Sáu thao tác trong một tin | Không gọi tool; trả lời hướng dẫn |
+| 25 | "Tìm task X, nếu chỉ có một kết quả thì …" nhưng có hai kết quả | Liệt kê, không ghi gì |
 
 ## 3. Kiểm chứng đề xuất (thêm vào `06-verification.md` khi duyệt)
 
-- `pytest tests/test_arg_repair.py tests/test_delete_fallback.py tests/test_search_guard.py`.
+- `pytest tests/test_arg_repair.py tests/test_delete_fallback.py tests/test_search_guard.py tests/test_command_parser.py`.
 - Eval trên bộ câu **mới, do người không viết bước sửa soạn**; ngưỡng tổng thể giữ nguyên (90% tool, 85% tham số). Số hiện có chưa đủ: `holdout-v2` đo lần đầu 76,4%; các số cao hơn đo trên bộ đã dùng để sửa.
 - End-to-end với backend .NET và Supabase thật (hiện mới thử backend giả).
 

@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     small_delete_fallback: bool = False
     # Search instead when the small model answers a search command by creating something.
     small_search_guard: bool = False
+    # Run fully understood commands (including several at once) in code for the small model.
+    small_command_parser: bool = False
     small_health_interval_s: float = Field(default=30.0, gt=0)
     small_timeout_s: float = 180.0
     small_max_concurrency: int = 1

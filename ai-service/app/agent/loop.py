@@ -12,6 +12,14 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, ValidationError
 
 from app.agent.arg_repair import repair_tool_args
+from app.agent.command_parser import (
+    MULTI_STEP_GUIDE,
+    Plan,
+    describe,
+    parse_plan,
+    split_actions,
+    too_many_guide,
+)
 from app.agent.context import build_messages, summarize_older_turns
 from app.agent.delete_intent import delete_target
 from app.agent.help import high_risk_help, mode_help, priority_help
@@ -245,6 +253,9 @@ async def _fallback_call(
     turn_messages.append(
         {"role": "tool", "tool_call_id": call_id, "name": name, "content": result.for_model}
     )
+    if any(ev.event == "tool_done" and ev.data.get("undoable") for ev in result.events):
+        await store.save_last_write_turn(ctx.user_id, ctx.conversation_id, ctx.turn_id)
+        ctx.last_write_turn_id = ctx.turn_id
     return result
 
 
@@ -358,6 +369,104 @@ async def _delete_fallback(
     if reply:
         yield SSEEvent(event="text", data={"delta": reply})
         turn_messages.append({"role": "assistant", "content": reply})
+    yield SSEEvent(event="done", data={"turnId": ctx.turn_id, "model": "small", "toolCalls": calls})
+
+
+def _plan_calls(plan: Plan) -> int:
+    deletes = sum(c.tool == "delete_task" for c in plan.commands)
+    return len(plan.commands) + deletes + (plan.if_single is not None)
+
+
+async def _run_plan(
+    *,
+    plan: Plan,
+    registry: ToolRegistry,
+    store: InMemoryStore,
+    settings: Settings,
+    ctx: ToolContext,
+    mode: Mode,
+    now: datetime,
+    turn_messages: list[dict[str, Any]],
+) -> AsyncIterator[SSEEvent]:
+    """Carry out a fully parsed message. Every call goes through `run_tool`."""
+    shared: dict[str, Any] = {
+        "registry": registry,
+        "store": store,
+        "settings": settings,
+        "ctx": ctx,
+        "mode": mode,
+        "now": now,
+        "turn_messages": turn_messages,
+    }
+    calls = 0
+    lines: list[str] = []
+
+    def outcome(result: ToolExecutionResult, text: str) -> str:
+        if not result.executed_ok:
+            return f"Chưa {text}."
+        if any(ev.event == "pending_action" for ev in result.events):
+            return f"Đang chờ bạn duyệt: {text}."
+        return f"Đã {text}."
+
+    if plan.too_many or _plan_calls(plan) > settings.max_tool_steps:
+        lines.append(too_many_guide(plan.too_many or len(plan.commands)))
+    else:
+        try:
+            for command in plan.commands:
+                if command.tool == "delete_task":
+                    async for event in _delete_fallback(target=command.args["query"], **shared):
+                        if event.event == "text":
+                            lines.append(event.data["delta"])
+                            turn_messages.pop()  # kept once, in the combined reply
+                        elif event.event == "done":
+                            calls += event.data["toolCalls"]
+                        else:
+                            yield event
+                    continue
+                result = await _fallback_call(command.tool, command.args, **shared)
+                for event in result.events:
+                    yield event
+                calls += result.executed_ok
+                if command.tool != "search_tasks":
+                    lines.append(outcome(result, describe(command)))
+                    continue
+                query = command.args["query"]
+                tasks = json.loads(result.for_model).get("data") if result.executed_ok else None
+                if not isinstance(tasks, list):
+                    lines.append("Mình chưa tìm được danh sách task lúc này, bạn thử lại nhé.")
+                    continue
+                titles = "; ".join(f"“{t.get('title', '')}”" for t in tasks[:5])
+                more = f" và {len(tasks) - 5} task khác" if len(tasks) > 5 else ""
+                if not tasks:
+                    lines.append(f"Mình đã tìm nhưng không thấy task nào khớp “{query}”.")
+                else:
+                    lines.append(f"Mình tìm thấy: {titles}{more}.")
+                follow = plan.if_single
+                if follow is None:
+                    continue
+                if len(tasks) != 1:
+                    lines.append("Không đúng một kết quả nên mình chưa làm gì thêm.")
+                    continue
+                title = str(tasks[0].get("title", ""))
+                args = {"taskId": str(tasks[0]["id"]), **follow.args}
+                if follow.tool == "create_reminder":
+                    args.setdefault("message", title[:200])
+                result = await _fallback_call(follow.tool, args, **shared)
+                for event in result.events:
+                    yield event
+                calls += result.executed_ok
+                text = (
+                    f"xoá task “{title}”"
+                    if follow.tool == "delete_task"
+                    else describe(follow, title)
+                )
+                lines.append(outcome(result, text))
+        except BEError as exc:
+            yield SSEEvent(event="error", data={"code": exc.code, "message": exc.message})
+            lines.append("Có lỗi từ máy chủ nên phần còn lại chưa được thực hiện.")
+    reply = "\n".join(lines)
+    yield SSEEvent(event="text", data={"delta": reply})
+    turn_messages.append({"role": "assistant", "content": reply})
     yield SSEEvent(event="done", data={"turnId": ctx.turn_id, "model": "small", "toolCalls": calls})
 
 
@@ -535,6 +644,28 @@ async def handle_turn(
             if large_batch and step < settings.max_tool_steps:
                 force_cloud = True
                 continue
+
+        if (
+            step == 0
+            and settings.small_command_parser
+            and turn_model == "small"
+            and source == "chat"
+            and (plan := parse_plan(message, current_now))
+        ):
+            # Code understood the whole message: the model's answer is not used.
+            async for event in _run_plan(
+                plan=plan,
+                registry=registry,
+                store=store,
+                settings=settings,
+                ctx=ctx,
+                mode=mode,
+                now=current_now,
+                turn_messages=turn_messages,
+            ):
+                yield event
+            await _persist_turn_and_summary(store, user_id, conversation_id, turn_id, turn_messages)
+            return
 
         if (
             any(c.name in ("create_task", "create_reminder") for c in resp.tool_calls)
@@ -727,6 +858,8 @@ async def handle_turn(
 
         if abort_after_retries:
             fallback_msg = "Mình chưa hiểu đúng tham số yêu cầu, bạn kiểm tra và nói rõ lại nhé."
+            if settings.small_command_parser and len(split_actions(message)) > 1:
+                fallback_msg = MULTI_STEP_GUIDE
             yield SSEEvent(event="text", data={"delta": fallback_msg})
             turn_messages.append({"role": "assistant", "content": fallback_msg})
             await _persist_turn_and_summary(store, user_id, conversation_id, turn_id, turn_messages)
