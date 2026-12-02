@@ -18,6 +18,7 @@ from tests.fake_llm import FakeLLM
 async def verify_test_token(token: str) -> str:
     return "test-user"
 
+
 async def test_cloud_failure_falls_back_to_local() -> None:
     client = FakeLLM(
         responses=[RuntimeError("cloud"), RuntimeError("backup"), LLMResponse(content="ok")]
@@ -115,7 +116,8 @@ async def test_greeting_uses_no_model_or_backend() -> None:
             transport=httpx.ASGITransport(app=app), base_url="http://testserver"
         ) as api:
             response = await api.post(
-                "/ai/chat", json={"message": "Chào!"},
+                "/ai/chat",
+                json={"message": "Chào!"},
                 headers={"Authorization": "Bearer test"},
             )
     assert response.status_code == 200
@@ -135,9 +137,15 @@ async def test_done_uses_response_model_for_its_own_turn() -> None:
         events = [
             event
             async for event in handle_turn(
-                user_id="user", jwt="token", message="giúp tôi", conversation_id="conversation",
-                settings=Settings(), store=InMemoryStore(), router=Router(),
-                registry=build_p0_registry(), be=BEClient(client, base_url="http://fake-be"),
+                user_id="user",
+                jwt="token",
+                message="giúp tôi",
+                conversation_id="conversation",
+                settings=Settings(),
+                store=InMemoryStore(),
+                router=Router(),
+                registry=build_p0_registry(),
+                be=BEClient(client, base_url="http://fake-be"),
             )
         ]
     assert events[-1].data["model"] == "small"

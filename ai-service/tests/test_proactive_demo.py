@@ -10,6 +10,7 @@ from tests.fake_llm import FakeLLM
 async def verify_test_token(token: str) -> str:
     return "test-user"
 
+
 async def test_demo_requires_auth_and_valid_trigger() -> None:
     app = create_app(settings=Settings(), llm_client=FakeLLM())
     async with app.router.lifespan_context(app):
@@ -26,12 +27,16 @@ async def test_demo_requires_auth_and_valid_trigger() -> None:
 
 async def test_demo_write_requires_approval() -> None:
     be_app, state = create_fake_be_app()
-    model = FakeLLM(responses=[
-        LLMResponse(tool_calls=[
-            ToolCallSpec(id="call", name="create_task", arguments={"title": "Việc gợi ý"})
-        ]),
-        LLMResponse(content="Đang chờ duyệt"),
-    ])
+    model = FakeLLM(
+        responses=[
+            LLMResponse(
+                tool_calls=[
+                    ToolCallSpec(id="call", name="create_task", arguments={"title": "Việc gợi ý"})
+                ]
+            ),
+            LLMResponse(content="Đang chờ duyệt"),
+        ]
+    )
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=be_app)) as be_client:
         app = create_app(settings=Settings(), llm_client=model, http_client=be_client)
         async with app.router.lifespan_context(app):

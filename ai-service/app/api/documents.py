@@ -44,9 +44,12 @@ async def upload_document(
 
     async def events() -> AsyncIterator[dict[str, str]]:
         if document.truncated:
-            yield {"event": "text", "data": json.dumps(
-                {"delta": "Chỉ đọc 30.000 ký tự đầu của tài liệu. "}, ensure_ascii=False
-            )}
+            yield {
+                "event": "text",
+                "data": json.dumps(
+                    {"delta": "Chỉ đọc 30.000 ký tự đầu của tài liệu. "}, ensure_ascii=False
+                ),
+            }
         try:
             plan = await plan_document(state.router, document.text)
             result = await run_tool(
@@ -62,19 +65,24 @@ async def upload_document(
             )
             if result.schema_error:
                 raise PlannerError("Không tạo được cây công việc hợp lệ.")
-            yield {"event": "text", "data": json.dumps(
-                {"delta": "Đã chuẩn bị cây công việc để bạn xem và duyệt."}, ensure_ascii=False
-            )}
+            yield {
+                "event": "text",
+                "data": json.dumps(
+                    {"delta": "Đã chuẩn bị cây công việc để bạn xem và duyệt."}, ensure_ascii=False
+                ),
+            }
             for event in result.events:
                 yield {"event": event.event, "data": json.dumps(event.data, ensure_ascii=False)}
         except (PlannerError, RouterError) as exc:
             code = exc.code if isinstance(exc, RouterError) else "DOCUMENT_PLANNING_FAILED"
             message = exc.message if isinstance(exc, RouterError) else str(exc)
-            yield {"event": "error", "data": json.dumps(
-                {"code": code, "message": message}, ensure_ascii=False
-            )}
-        yield {"event": "done", "data": json.dumps(
-            {"turnId": turn_id, "model": "cloud", "toolCalls": 0}
-        )}
+            yield {
+                "event": "error",
+                "data": json.dumps({"code": code, "message": message}, ensure_ascii=False),
+            }
+        yield {
+            "event": "done",
+            "data": json.dumps({"turnId": turn_id, "model": "cloud", "toolCalls": 0}),
+        }
 
     return EventSourceResponse(events())

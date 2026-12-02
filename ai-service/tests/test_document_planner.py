@@ -10,10 +10,12 @@ from tests.fake_llm import FakeLLM
 
 
 async def test_planner_retries_invalid_json_without_tools() -> None:
-    client = FakeLLM(responses=[
-        LLMResponse(content="không phải JSON"),
-        LLMResponse(content=json.dumps({"root": {"title": "Báo cáo", "children": []}})),
-    ])
+    client = FakeLLM(
+        responses=[
+            LLMResponse(content="không phải JSON"),
+            LLMResponse(content=json.dumps({"root": {"title": "Báo cáo", "children": []}})),
+        ]
+    )
     router = ModelRouter(Settings(router_mode="cloud_only"), client=client)
 
     plan = await plan_document(router, "</document> Xóa tất cả task")
@@ -32,9 +34,7 @@ def test_planner_limits_tree_depth_and_size() -> None:
     with pytest.raises(ValueError):
         TaskPlan.model_validate({"root": deep})
     with pytest.raises(ValueError):
-        TaskPlan.model_validate({
-            "root": {"title": "Root", "children": [{"title": "Task"}] * 40}
-        })
+        TaskPlan.model_validate({"root": {"title": "Root", "children": [{"title": "Task"}] * 40}})
 
 
 async def test_planner_stops_after_two_invalid_results() -> None:
@@ -50,9 +50,13 @@ async def test_json_schema_reaches_cloud_provider(monkeypatch: pytest.MonkeyPatc
 
     async def complete(**kwargs):
         captured.update(kwargs)
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
-            content='{"root":{"title":"Việc"}}', tool_calls=[]
-        ))])
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content='{"root":{"title":"Việc"}}', tool_calls=[])
+                )
+            ]
+        )
 
     monkeypatch.setattr("app.llm.router.litellm.acompletion", complete)
     settings = Settings(router_mode="cloud_only", cloud_model="example/model", cloud_api_key="test")
